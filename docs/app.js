@@ -1,0 +1,177 @@
+import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
+import {makeTestJob,encodeTestRaster,PROFILE,PAGE} from './spl-test.mjs?v=5';
+import {sendTestJob} from './usb-print.mjs?v=5';
+import {jobPlan,assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
+import {openDocument} from './document-render.mjs?v=5';
+if(!document.getElementById('document-settings')){
+ const fresh=new URL(location.href);
+ if(fresh.searchParams.get('v')!=='5'){fresh.searchParams.set('v','5');location.replace(fresh.href);}
+ else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
+}else{
+ const $=id=>document.getElementById(id);
+ const usbAvailable=window.isSecureContext&&typeof navigator.usb?.requestDevice==='function';
+ let selected=null,source=null,objectUrl=null,mode='usb',busy=false,loading=false,previewPage=1;
+ let selectionVersion=0,previewVersion=0,controller=null,previewController=null,prepared=null;
+ const history=[];
+ function showScreen(next,focus=true){
+  const screen=['print','activity','help'].includes(next)?next:'print';
+  for(const name of ['print','activity','help'])$('screen-'+name).hidden=name!==screen;
+  document.body.dataset.screen=screen;
+  document.querySelectorAll('.bottom-nav [data-screen]').forEach(b=>{if(b.dataset.screen===screen)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  $('action-bar').hidden=screen!=='print';window.scrollTo({top:0,behavior:'instant'});
+  if(focus)$(screen+'-title').focus({preventScroll:true});
+ }
+ document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click',()=>{showScreen(b.dataset.screen);location.hash=b.dataset.screen;}));
+ window.addEventListener('hashchange',()=>showScreen(location.hash.slice(1)));
+ function message(text,error=false){$('message').textContent=text;$('message').classList.toggle('error',error);$('message').hidden=!text;}
+ function settings(){return {rotation:Number($('rotation').value),quality:$('quality').value};}
+ function update(){
+  $('drop-zone').hidden=!!selected;$('file-card').hidden=!selected;$('document-settings').hidden=!source;
+  $('document-badge').textContent=loading?'OPENING':source?source.count+' PAGE'+(source.count===1?'':'S'):'ONE FILE';
+  $('phone-options').hidden=mode!=='phone';$('usb-options').hidden=mode!=='usb';
+  for(const route of ['phone','usb']){$(route+'-mode').classList.toggle('active',mode===route);$(route+'-mode').setAttribute('aria-pressed',mode===route);$(route+'-mode').disabled=busy||loading;}
+  for(const id of ['choose-files','choose-photos','choose-camera','remove-file','page-range','copies','rotation','quality'])$(id).disabled=busy||loading;
+  $('preview-prev').disabled=busy||loading||previewPage<=1;$('preview-next').disabled=busy||loading||previewPage>=(source?.count||1);
+  $('preview-position').textContent=source?'Page '+previewPage+' of '+source.count:'Opening…';
+  $('device-print').disabled=!selected||busy||loading;
+  let canShare=false;try{canShare=!!selected&&!!navigator.canShare?.({files:[selected]});}catch{}
+  $('share-file').hidden=!canShare;$('share-file').disabled=busy||loading;
+  $('connect-usb').disabled=busy||loading||!usbAvailable;$('print-test').disabled=busy||loading||!usbAvailable;
+  $('main-action').disabled=busy||loading||(mode==='usb'&&!usbAvailable);
+  $('main-action-label').textContent=busy?'Working…':loading?'Opening document…':mode==='usb'&&!usbAvailable?'Open in Android Chrome':!source?'Choose a document':mode==='usb'?'Review & print':'Open document to print';
+  $('action-hint').textContent=busy?'Keep this page open':source?(mode==='usb'?'A4 · black & white · choose pages above':selected.name):'Samsung USB · PDFs and photos';
+  $('action-type').textContent=mode==='usb'?'USB PRINT':'SYSTEM';
+  $('privacy-copy').textContent=mode==='usb'?'Your document is processed on this phone and sent only to the USB printer you select.':'Your file stays here until you open or share it.';
+  if(source){try{const plan=jobPlan($('page-range').value,source.count,$('copies').value);$('plan-summary').textContent=plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+' · fit whole page · one-sided';}catch(e){$('plan-summary').textContent=e.message;}}
+ }
+ function renderHistory(){
+  $('activity-empty').hidden=!!history.length;$('usb-history').hidden=!history.length;
+  $('usb-history-list').replaceChildren(...history.map(item=>{const row=document.createElement('div');row.className='job-row';
+   const box=document.createElement('div'),h=document.createElement('strong'),p=document.createElement('p');h.textContent=item.title;p.textContent=item.time+' · '+item.detail;box.append(h,p);row.append(box);return row;}));
+ }
+ function result(title,detail,report){
+  $('usb-result').hidden=false;$('usb-result-title').textContent=title;$('usb-result-detail').textContent=detail;
+  $('usb-diagnostics').value=report;history.unshift({title,detail,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});history.splice(10);renderHistory();
+  $('usb-result').scrollIntoView({block:'center',behavior:'instant'});
+ }
+ async function clearFile(){
+  selectionVersion++;previewVersion++;previewController?.abort();prepared=null;
+  const old=source;source=null;selected=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;
+  $('preview').replaceChildren();update();await old?.close();
+ }
+ async function chooseFile(file){
+  if(!file||busy||loading)return;
+  if(!file.size||file.size>20*1024*1024)return message('Choose a nonempty PDF, JPG or PNG up to 20 MB.',true);
+  const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  const pdf=new TextDecoder().decode(bytes).startsWith('%PDF-'),png=[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v),jpg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+  if(!pdf&&!png&&!jpg)return message('Choose PDF, JPG or PNG. Export Word to PDF or HEIC to JPG first.',true);
+  await clearFile();const version=selectionVersion;loading=true;message('Opening on your phone…');update();
+  let opened;
+  try{
+   selected=new File([file],file.name,{type:pdf?'application/pdf':png?'image/png':'image/jpeg'});
+   objectUrl=URL.createObjectURL(selected);$('open-file').href=objectUrl;$('file-name').textContent=selected.name;
+   $('file-kind').textContent=pdf?'PDF':png?'PNG':'JPG';$('file-size').textContent=Math.ceil(file.size/1024)+' KB · stored on this phone';
+   update();opened=await openDocument(selected);if(version!==selectionVersion){await opened.close();return;}
+   source=opened;previewPage=1;$('page-range').value=source.count>20?'1-20':'all';$('copies').value='1';$('rotation').value='0';$('quality').value=pdf?'text':'photo';message('');
+  }catch(e){if(opened)await opened.close();source=null;selected=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;message(e.message||'Could not open this file.',true);}
+  finally{loading=false;update();}
+  if(source)await preview();
+ }
+ for(const [button,input] of [['choose-files','file'],['choose-photos','photo-file'],['choose-camera','camera-file']]){
+  $(button).addEventListener('click',()=>$(input).click());
+  $(input).addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';chooseFile(file).catch(e=>message(e.message,true));});
+ }
+ $('drop-zone').addEventListener('dragover',e=>e.preventDefault());
+ $('drop-zone').addEventListener('drop',e=>{e.preventDefault();chooseFile(e.dataTransfer.files[0]).catch(e=>message(e.message,true));});
+ $('remove-file').addEventListener('click',()=>{if(!busy&&!loading)clearFile().then(()=>message(''));});
+ async function preview(){
+  if(!source)return;const version=++previewVersion;previewController?.abort();const local=new AbortController();previewController=local;
+  const canvas=document.createElement('canvas');canvas.width=608;canvas.height=864;canvas.setAttribute('aria-label','A4 monochrome print layout, page '+previewPage);
+  $('preview-note').textContent='Preparing preview…';update();
+  try{
+   const opts=settings();await source.paint(previewPage,canvas,{...opts,signal:local.signal,margin:15});
+   const context=canvas.getContext('2d'),data=context.getImageData(0,0,608,864);
+   for(let y=0;y<864;y++)for(let x=0;x<608;x++){const i=(y*608+x)*4,v=blackPixel(data.data[i],data.data[i+1],data.data[i+2],data.data[i+3],x,y,opts.quality)?0:255;data.data[i]=data.data[i+1]=data.data[i+2]=v;data.data[i+3]=255;}
+   context.putImageData(data,0,0);
+   if(version===previewVersion){$('preview').replaceChildren(canvas);$('preview-note').textContent='A4 layout preview · printed detail may differ at full resolution';}
+  }catch(e){if(!local.signal.aborted&&version===previewVersion)$('preview-note').textContent='Preview unavailable: '+e.message;}
+ }
+ $('preview-prev').addEventListener('click',()=>{previewPage--;preview();});
+ $('preview-next').addEventListener('click',()=>{previewPage++;preview();});
+ for(const id of ['page-range','copies'])$(id).addEventListener('input',()=>{prepared=null;update();});
+ for(const id of ['rotation','quality'])$(id).addEventListener('change',()=>{prepared=null;preview();});
+ for(const route of ['phone','usb'])$(route+'-mode').addEventListener('click',()=>{mode=route;message('');update();});
+ $('device-print').addEventListener('click',()=>{if(objectUrl)window.open(objectUrl,'_blank','noopener');});
+ $('share-file').addEventListener('click',async()=>{try{await navigator.share({files:[selected],title:selected.name});}catch(e){if(e.name!=='AbortError')message('Sharing is unavailable. Use Open full document.',true);}});
+ async function prepareDocument(){
+  if(busy||loading||!source)return;
+  let plan;try{plan=jobPlan($('page-range').value,source.count,$('copies').value);}catch(e){return message(e.message,true);}
+  busy=true;controller=new AbortController();$('stop-test').hidden=false;prepared=null;previewController?.abort();update();
+  const canvas=document.createElement('canvas');canvas.width=PAGE.width/2;canvas.height=PAGE.height/2;
+  const parts=[],opts=settings();let total=0;
+  try{
+   for(let index=0;index<plan.pages.length;index++){
+    if(controller.signal.aborted)throw new DOMException('Preparation stopped','AbortError');
+    message('Preparing page '+plan.pages[index]+' ('+(index+1)+' of '+plan.pages.length+') on your phone…');
+    await source.paint(plan.pages[index],canvas,{...opts,signal:controller.signal,margin:60});
+    const raster=new Uint8Array(PAGE.stride*PAGE.height),context=canvas.getContext('2d',{willReadFrequently:true});
+    for(let row=0;row<canvas.height;row+=64){
+     if(controller.signal.aborted)throw new DOMException('Preparation stopped','AbortError');
+     const rows=Math.min(64,canvas.height-row);packRows(context.getImageData(0,row,canvas.width,rows).data,canvas.width,row,rows,raster,PAGE.stride,opts.quality);
+     if(row%256===0)await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    const bytes=encodeTestRaster(raster);total+=bytes.length;
+    if(total*plan.copies>MAX_JOB_BYTES)throw Error('This print job is too large. Choose fewer pages or use Text mode.');
+    parts.push(bytes);
+   }
+   const bytes=assembleJob(parts,plan.copies);
+   prepared={bytes,plan,name:selected.name,type:'document'};
+   $('test-title').textContent='Print '+plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+'?';
+   $('review-summary').textContent=selected.name+' · pages '+plan.pages.join(', ')+' · '+plan.copies+' cop'+(plan.copies===1?'y':'ies');
+   $('review-description').textContent='Black and white · fit whole page · one-sided · '+(opts.rotation?'rotated '+opts.rotation+'°':'no extra rotation')+'. Your document will be sent to the Samsung printer you select.';
+   $('confirm-test').textContent='Print '+plan.sheets+' sheet'+(plan.sheets===1?'':'s');message('');$('test-dialog').showModal();
+  }catch(e){prepared=null;message(e.name==='AbortError'?'Preparation stopped. Nothing was sent.':e.message,true);}
+  finally{canvas.width=canvas.height=1;controller=null;busy=false;$('stop-test').hidden=true;update();}
+ }
+ $('main-action').addEventListener('click',()=>{if(!source)return $('file').click();if(mode==='phone')return $('device-print').click();prepareDocument();});
+ $('print-test').addEventListener('click',()=>{
+  if(busy||loading)return;prepared={bytes:makeTestJob(),plan:{pages:[1],copies:1,sheets:1},name:'Built-in test page',type:'test'};
+  $('test-title').textContent='Print one test page?';$('review-summary').textContent='Samsung · one A4 sheet · black and white';
+  $('review-description').textContent='This prints the built-in text and line pattern. Your selected document will not be sent.';$('confirm-test').textContent='Print one test page';$('test-dialog').showModal();
+ });
+ $('cancel-test').addEventListener('click',()=>{prepared=null;$('test-dialog').close();});
+ $('test-dialog').addEventListener('cancel',()=>{prepared=null;});
+ $('stop-test').addEventListener('click',()=>controller?.abort());
+ $('confirm-test').addEventListener('click',async()=>{
+  if(busy||!prepared)return;const job=prepared;prepared=null;$('test-dialog').close();busy=true;update();message('Choose your Samsung printer.');
+  let report,error,title,detail;controller=new AbortController();
+  try{
+   const device=await navigator.usb.requestDevice({filters:[{vendorId:PROFILE.vendorId,productId:PROFILE.productId}]});
+   $('stop-test').hidden=false;
+   report=await sendTestJob(device,job.bytes,{signal:controller.signal,onProgress:p=>message('Sending '+Math.round(p.bytesSent/p.totalBytes*100)+'% · keep Chrome open and the cable connected.')});
+   title='Sent to printer — check the paper';
+   detail=job.plan.sheets+' sheet'+(job.plan.sheets===1?'':'s')+' requested. All bytes were acknowledged over USB. Paperlane cannot confirm physical completion.';
+  }catch(e){error=e;report=e.printReport;title=report?.outputMayHaveStarted?'Print result unknown':'Nothing sent';
+   detail=e.name==='NotFoundError'?'No printer was selected.':e.name==='AbortError'?'Sending stopped. The printer may still hold or finish a partial job.':e.name==='TimeoutError'?'USB timed out. Some pages may already be printing.':e.message;
+   if(report?.outputMayHaveStarted)detail+=' No automatic retry was made. Check the printed pages and cancel the printer job before retrying.';
+  }finally{
+   busy=false;controller=null;$('stop-test').hidden=true;update();message('');
+   result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
+    'Paperlane document printing v0.5','Target: Samsung 04e8:345b / interface 1 / OUT 2','Job type: '+job.type,
+    'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
+    'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',
+    'Error: '+(error?error.name+' - '+error.message:'none'),'Cleanup: '+(report?.cleanupWarning||'Connection closed or no connection opened'),
+    'Time: '+new Date().toISOString(),'Report contains no document contents, filename or serial number.'
+   ].join('\n'));
+  }
+ });
+ $('connect-usb').addEventListener('click',async()=>{
+  if(busy||loading)return;busy=true;update();let report,error;
+  try{report=await probePrinter(await navigator.usb.requestDevice({filters:[{classCode:7}]}));}
+  catch(e){error=e;report=e.report;}
+  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Choose your document and tap Review & print.'),JSON.stringify({version:'0.5',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
+ });
+ $('copy-diagnostics').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('usb-diagnostics').value);message('Connection details copied.');}catch{$('usb-diagnostics').focus();$('usb-diagnostics').select();message('Select and copy the details above.');}});
+ $('usb-support').textContent=usbAvailable?'Open directly in Android Chrome, connect the powered-on printer and load A4 paper.':'USB is unavailable in this browser. Open this HTTPS site directly in Android Chrome.';
+ showScreen(location.hash.slice(1),false);update();renderHistory();
+}

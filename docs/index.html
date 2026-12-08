@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f7f3"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Your pocket print desk. Choose a document or photo, preview it, and print from your phone.">
+<title>Paperlane · Your pocket print desk</title><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css?v=5"><script src="./app.js?v=5" type="module"></script>
+</head>
+<body>
+<svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h6"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M8 5 9 3h6l1 2h5v16H3V5z"/><circle cx="12" cy="12" r="4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17h.01"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4M10 5h4"/></symbol>
+<symbol id="i-usb" viewBox="0 0 24 24"><path d="M9 3v4m6-4v4M7 7h10v5a5 5 0 0 1-10 0zM12 17v5"/></symbol>
+</defs></svg>
+<div class="app-shell">
+<header class="app-header"><a class="brand" href="#print" aria-label="Paperlane home"><img src="./icon.svg" width="32" height="32" alt="">paperlane</a><span class="header-label">YOUR POCKET PRINT DESK</span><button class="icon-button header-help" data-screen="help" aria-label="Open help"><svg><use href="#i-help"/></svg></button></header>
+<main id="main-content">
+<section id="screen-print" class="screen" aria-labelledby="print-title">
+<div class="screen-intro"><p class="eyebrow">LESS TAPPING. MORE DOING.</p><h1 id="print-title" tabindex="-1">A little tap.<br>A fresh page.</h1><p>Print your PDFs and photos, straight from your Android phone.</p><span class="intro-stamp" aria-hidden="true"><svg><use href="#i-print"/></svg></span></div>
+<section class="card document-panel" aria-labelledby="document-heading">
+<div class="section-heading"><h2 id="document-heading">What are we printing?</h2><span id="document-badge" class="small-tag">ONE FILE</span></div>
+<div id="drop-zone" class="drop-zone"><div class="source-grid">
+<button class="source-button" id="choose-files"><span class="source-icon files-icon"><svg><use href="#i-file"/></svg></span><strong>Files</strong><span>PDF & documents</span></button>
+<button class="source-button" id="choose-photos"><span class="source-icon photos-icon"><svg><use href="#i-photo"/></svg></span><strong>Photos</strong><span>Your gallery</span></button>
+<button class="source-button" id="choose-camera"><span class="source-icon camera-icon"><svg><use href="#i-camera"/></svg></span><strong>Camera</strong><span>Take a photo</span></button>
+</div><div class="file-limits"><span>PDF, JPG, PNG</span><span>Up to 20 MB</span></div>
+<input id="file" type="file" accept="application/pdf,image/jpeg,image/png" hidden><input id="photo-file" type="file" accept="image/jpeg,image/png" hidden><input id="camera-file" type="file" accept="image/*" capture="environment" hidden>
+</div>
+<div id="file-card" class="file-card" hidden><div class="file-detail"><span id="file-kind" class="file-kind">PDF</span><div><h3 id="file-name"></h3><p id="file-size" class="muted"></p></div><button id="remove-file" class="icon-button" aria-label="Remove document">×</button></div><details class="preview-disclosure" open><summary>Document preview</summary><div id="preview" class="preview"></div><div class="preview-controls"><button id="preview-prev" class="button secondary" type="button">Previous</button><span id="preview-position">Page 1</span><button id="preview-next" class="button secondary" type="button">Next</button></div><p id="preview-note" class="muted"></p></details><a id="open-file" class="open-document" target="_blank" rel="noopener">Open full document</a></div>
+</section>
+<section id="document-settings" class="card" hidden aria-labelledby="settings-title"><h2 id="settings-title">Print settings</h2>
+<label for="page-range">Pages</label><input id="page-range" value="all" placeholder="all or 1-3, 5" autocomplete="off" spellcheck="false"><p class="muted compact">Up to 20 sheets per job, including copies.</p>
+<div class="settings-grid"><div><label for="copies">Copies</label><select id="copies"><option value="1">1 copy</option><option value="2">2 copies</option><option value="3">3 copies</option></select></div>
+<div><label for="rotation">Rotate page</label><select id="rotation"><option value="0">No rotation</option><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">90° anticlockwise</option></select></div>
+<div><label for="quality">Black &amp; white</label><select id="quality"><option value="text">Text — crisp edges</option><option value="photo">Photo — grey tones</option></select></div></div>
+<p id="plan-summary" class="muted"></p></section>
+<section class="card print-panel" aria-labelledby="print-heading">
+<div class="section-heading"><h2 id="print-heading">Printer connection</h2><span class="small-tag">YOUR CHOICE</span></div>
+<div class="mode-tabs" role="group" aria-label="Printing method"><button id="usb-mode" class="mode-tab active" aria-pressed="true"><svg><use href="#i-usb"/></svg><span>USB cable<small>PDFs & photos</small></span><span class="radio-mark" aria-hidden="true"></span></button><button id="phone-mode" class="mode-tab" aria-pressed="false"><svg><use href="#i-phone"/></svg><span>System print<small>Other printers</small></span><span class="radio-mark" aria-hidden="true"></span></button></div>
+<div id="phone-options"><div class="connection-card"><span class="connection-icon"><svg><use href="#i-print"/></svg></span><div><h3>Your phone takes it from here</h3><p>Select your printer and settings in your phone’s print screen.</p></div></div><details class="inline-help"><summary>How will my phone connect?</summary><p>On iPhone, use AirPrint. On Android, use your installed print service. Connect to the same Wi-Fi as your compatible printer, then choose Print in the document viewer or share menu.</p></details><button id="device-print" hidden disabled>Open document to print</button><button id="share-file" class="button secondary wide" hidden disabled>Share document instead</button></div>
+<div id="usb-options">
+<div class="connection-card"><span class="connection-icon"><svg><use href="#i-usb"/></svg></span><div><h3>Samsung SCX-4650 4x21S Series</h3><p>USB 04e8:345b · includes the SCX-4021S family</p></div></div>
+<p class="usb-caution"><strong>Ready for your documents.</strong> The built-in test page printed successfully on your Samsung. Choose a PDF, JPG or PNG, preview the A4 layout, then review and print. This new document mode still needs a physical check.</p>
+<ol class="setup-steps"><li>Open this website directly in <strong>Chrome on your Android phone</strong>.</li><li>Power on the printer. Connect it with a USB data cable and an OTG adapter, if your phone needs one.</li><li>Load plain A4 paper. Choose a document, tap <strong>Review &amp; print</strong>, then select your Samsung printer.</li></ol>
+<p id="usb-support" class="muted">Checking browser support…</p>
+<button id="print-test" class="button secondary wide">Print a test page</button><button id="connect-usb" class="button secondary wide" style="margin-top:12px">Check USB access only</button><button id="stop-test" class="button secondary wide" style="margin-top:12px" hidden>Stop sending</button>
+<div id="usb-result" class="usb-result" role="status" aria-live="polite" hidden><h3 id="usb-result-title"></h3><p id="usb-result-detail"></p><details><summary>Connection details</summary><textarea id="usb-diagnostics" rows="8" readonly aria-label="USB connection diagnostic report"></textarea><button id="copy-diagnostics" class="button secondary wide">Copy connection details</button></details></div>
+<p class="muted compact">Documents are converted on this phone and sent over USB only after you confirm. Stopping cannot recall pages the printer has already received.</p>
+</div>
+</section><p class="privacy-note"><svg><use href="#i-lock"/></svg><span id="privacy-copy">Your file stays on this device until you share or print.</span></p>
+</section>
+<section id="screen-activity" class="screen" aria-labelledby="activity-title" hidden><div class="page-intro"><p class="eyebrow">THIS SESSION ONLY</p><h1 id="activity-title" tabindex="-1">Connection activity</h1><p>USB checks and document transfers from this phone.</p></div><section id="activity-empty" class="card empty-state"><span class="empty-icon"><svg><use href="#i-clock"/></svg></span><h2>No activity yet</h2><p>Choose a document to start. Sent means the printer received the data; check the paper to confirm completion.</p><button class="button secondary" data-screen="print">Check my printer</button></section><section id="usb-history" class="card" hidden><div id="usb-history-list"></div></section><div class="info-note"><svg><use href="#i-lock"/></svg><p>Results are kept only until you close or reload this page. No documents are sent during a USB check.</p></div></section>
+<section id="screen-help" class="screen" aria-labelledby="help-title" hidden><div class="page-intro"><p class="eyebrow">PHONE ONLY. NO COMPANION.</p><h1 id="help-title" tabindex="-1">A little help.</h1><p>Printing from your Android phone.</p></div><div class="help-list card">
+<details open><summary>Can my Samsung SCX-4021S print here?</summary><p>Yes: the test page printed successfully on the user’s Samsung USB 04e8:345b. This version adds PDF, JPG and PNG printing. Choose pages and copies, check the preview, then confirm. Real document output is newly implemented and should be checked on paper.</p></details>
+<details><summary>Why does USB access need permission?</summary><p>Chrome asks you to select the printer before a website can open it. The website must use HTTPS and your phone must support USB host/OTG. No desktop companion or separate printing app is used for this check.</p></details>
+<details><summary>The printer is missing from the list</summary><p>Check that the printer is powered on, the cable supports data and the phone supports OTG. Some phones have an OTG setting. Open the site directly in Android Chrome instead of an in-app browser. The chooser lists USB printer-class devices; a device using a different interface may not appear.</p></details>
+<details><summary>How do I print my own document?</summary><p>Choose Files, Photos or Camera. Select pages and copies, rotate if needed, and choose Text or Photo mode. Review & print prepares the job locally; nothing is sent until you confirm and choose the printer. All output fits portrait A4, one-sided, in black and white. Landscape source pages can be rotated using the preview.</p></details>
+<details><summary>What does System print do?</summary><p>It opens your selected file for your phone’s existing print service. It does not add a Samsung USB driver. This option is for printers your phone already supports, such as compatible Wi-Fi printers.</p></details>
+<details><summary>Which documents can I select?</summary><p>One PDF, JPG or PNG up to 20 MB. Export Word to PDF or HEIC photos to JPG/PNG first. Camera captures a photo where supported; scanning and automatic cropping are not included.</p></details>
+<details><summary>Where do my documents and checks go?</summary><p>Files stay in this browser until you explicitly open or share them. Confirmed document printing sends the prepared pages directly to your USB printer. Reports exclude serial numbers and document contents; you choose whether to copy them.</p></details>
+</div><p class="app-version">Paperlane · PDF &amp; photo printing · v0.5<br><a href="./THIRD-PARTY.txt">Driver credits</a> · <a href="https://github.com/patelsaumy06-ctrl/paperlane-mobile-print">Source code</a></p></section>
+<p id="message" class="message" role="status" aria-live="polite" hidden></p>
+</main>
+<div class="bottom-dock"><div id="action-bar" class="action-bar"><div class="action-meta"><span id="action-hint">Your next page starts here</span><span id="action-type">PDF · PHOTO</span></div><button id="main-action" class="button primary wide"><svg><use href="#i-file"/></svg><span id="main-action-label">Choose a file</span></button></div><nav class="bottom-nav" aria-label="Main navigation"><button data-screen="print" aria-current="page"><svg><use href="#i-print"/></svg><span>Print</span></button><button data-screen="activity"><svg><use href="#i-clock"/></svg><span>Activity</span></button><button data-screen="help"><svg><use href="#i-help"/></svg><span>Help</span></button></nav></div>
+</div>
+<dialog id="test-dialog" aria-labelledby="test-title"><span class="sheet-handle"></span><h2 id="test-title">Print one test page?</h2><p id="review-summary"></p><p id="review-description"></p><p>Load plain A4 paper and keep the printer connected. After sending, check the printed pages. USB transfer completion does not confirm paper output.</p><div class="dialog-actions"><button id="confirm-test" class="button primary">Print one test page</button><button id="cancel-test" class="button secondary">Not now</button></div></dialog></body></html>

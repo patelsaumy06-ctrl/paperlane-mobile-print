@@ -1,0 +1,23 @@
+Paperlane mobile v0.5 application/encoder code: GPL-2.0-only. See COPYING.txt.
+Complete mobile source: https://github.com/patelsaumy06-ctrl/paperlane-mobile-print (includes tests and preview server).
+
+The SPL/QPDL encoder adapts format logic and raster transformations from SpliX,
+copyright 2006-2008 Aurelien Croc (AP2C), with OpenPrinting contributors.
+SpliX is licensed under GNU GPL version 2, without warranty.
+Sources consulted 2026-11-25:
+https://github.com/OpenPrinting/splix
+src/qpdl.cpp; src/algo0x11.cpp; include/algo0x11.h; src/compress.cpp;
+ppd/spl2basic.defs; ppd/samsung.drv.in.
+Band width research: https://github.com/OpenPrinting/splix/issues/18
+Paperlane changes: browser-local JavaScript encoding, run/literal compression,
+explicit little-endian fields, built-in raster, document rasterization and USB
+transfer guards. No Samsung binaries or firmware. Not manufacturer-approved.
+
+PDF.js / pdfjs-dist 6.5.438: Copyright Mozilla Foundation and contributors.
+Separately licensed Apache-2.0; see vendor/pdfjs/LICENSE. Bundled fonts, WASM,
+ICC data and CMaps retain the notices included in their respective directories.
+https://github.com/mozilla/pdf.js
+https://www.npmjs.com/package/pdfjs-dist
+Files copied from the legacy build and runtime asset directories of the official
+npm package. PDF.js files were not modified. Paperlane loads PDF.js locally to
+rasterize documents; no PDF upload or cloud conversion service is used.

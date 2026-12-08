@@ -1,0 +1,37 @@
+# Paperlane mobile
+Version 0.5.0. Print PDFs and photos from Android Chrome directly to the verified Samsung USB printer, without a desktop agent or separate phone app.
+
+## Use
+1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
+2. Connect the powered-on printer with a USB data cable and OTG adapter if needed; load plain A4 paper.
+3. Choose a PDF, JPG or PNG, check its preview, and choose pages, copies, rotation and Text/Photo mode.
+4. Tap Review & print. Pages are prepared locally. Confirm the sheet count and select the Samsung printer.
+5. Keep Chrome open and the cable connected. Check the paper after the transfer finishes.
+
+Start with one page when validating a new document. Sent means USB acknowledged the data; it does not prove physical completion. A stopped or failed transfer is never automatically retried. Cancel an incomplete job at the printer before retrying.
+
+## Supported scope
+- Samsung USB 04e8:345b, SCX-4650 4x21S Series (the user's SCX-4021S family).
+- One PDF, JPG or PNG, up to 20 MB. Export Word to PDF first; export HEIC to JPG/PNG.
+- PDF page selection, 1-3 collated copies, up to 20 sheets including copies.
+- Portrait A4, whole-page fit with margins, black and white, one-sided.
+- 300 dpi document rendering, doubled into the proven 600 dpi printer raster. Text threshold or photo halftoning; rotation in 90-degree steps.
+- Up to 32 MB encoded job size; images up to 40 megapixels. Reduce pages if a phone runs out of memory. Password-locked PDFs require an unlocked export.
+- Built-in test page and access-only diagnostic remain available.
+- System print opens the file for an existing phone print service; USB settings apply to Paperlane USB mode only.
+
+The user's photo on 8 December 2026 confirms the built-in test page printed legibly, with its line pattern intact. The PDF/photo conversion is new and still requires physical document output validation. Other printers, duplex, color, automatic scanning/cropping and live paper/toner status are not supported.
+
+## Privacy and browser requirements
+Documents, previews and activity stay in browser memory; they are not uploaded to a document server. Bundled PDF.js runs locally. USB data is sent only after explicit review, confirmation and device selection. Reports omit filenames, document contents and serial numbers. Activity resets on reload.
+WebUSB requires HTTPS, a user gesture, permission, Android Chrome support and USB host/OTG. iPhone Safari does not support this USB path. The app does not revoke Chrome's saved device permission when a connection closes.
+
+## Development
+Node.js 22 or newer. No package installation needed; PDF.js assets are vendored.
+- npm start: local preview on http://127.0.0.1:4322 (computer only).
+- npm run test:usb: document, encoder and simulated USB tests.
+- npm run check: JavaScript syntax checks.
+The mobile website is served from docs/ on the main branch.
+
+## Licenses
+Paperlane's encoder and application code are GPL-2.0-only. PDF.js 6.5.438 is separately licensed under Apache-2.0, with bundled assets retaining their notices. See docs/COPYING.txt, docs/THIRD-PARTY.txt and docs/vendor/pdfjs/LICENSE. Help links to the complete mobile source bundle and credits.
