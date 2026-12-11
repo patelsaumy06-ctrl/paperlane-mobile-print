@@ -3,9 +3,19 @@ import {PROFILE} from './spl-test.mjs';
 import {printerInterfaces} from './usb.mjs';
 
 export const samsung = {name: 'Samsung SCX-4650 4x21S', language: 'spl', color: false};
+const colorModels = [
+  {vendorId: 0x03f0, name: 'HP Color LaserJet Enterprise M553', language: 'pdf',
+    descriptor: /^(?:HP\s+)?Color LaserJet (?:Enterprise )?M553(?:dn|n|x)?(?: Series)?$/i},
+  {vendorId: 0x04a9, name: 'Canon Color imageCLASS LBP654Cdw', language: 'postscript',
+    descriptor: /^(?:Canon\s+)?(?:(?:Color )?imageCLASS )?LBP654C(?:dw)?(?: Series)?$/i},
+  {vendorId: 0x04a9, name: 'Canon Color imageCLASS LBP664Cdw', language: 'postscript',
+    descriptor: /^(?:Canon\s+)?(?:(?:Color )?imageCLASS )?LBP664C(?:dw)?(?: Series)?$/i},
+  {vendorId: 0x04b8, name: 'Epson WorkForce Pro WF-C5790', language: 'postscript',
+    descriptor: /^(?:EPSON\s+)?(?:WorkForce Pro )?WF-C5790(?: Series)?$/i}
+];
 export const chooserFilters = [
   {vendorId: PROFILE.vendorId, productId: PROFILE.productId},
-  {vendorId: 0x04f9, classCode: 7}
+  ...[...new Set([0x04f9, ...colorModels.map(model => model.vendorId)])].map(vendorId => ({vendorId, classCode: 7}))
 ];
 
 export function identifyPrinter(device) {
@@ -14,6 +24,9 @@ export function identifyPrinter(device) {
   if (device.vendorId === 0x04f9 && model) {
     return {name: 'Brother ' + model[1].toUpperCase(), language: 'pdf', color: true};
   }
+  const profile = colorModels.find(entry => entry.vendorId === device.vendorId &&
+    entry.descriptor.test(device.productName?.trim()));
+  if (profile) return {name: profile.name, language: profile.language, color: true};
   throw Error('This USB printer model does not have a Paperlane driver yet.');
 }
 

@@ -1,13 +1,14 @@
-import {samsung, identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs';
-import {compressPage, makePdfJob, wrapPdfJob} from './color-pdf.mjs';
+import {samsung, identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs?v=7';
+import {compressPage} from './color-pdf.mjs';
+import {makeColorJob} from './color-job.mjs';
 import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
 import {makeTestJob,encodeTestRaster,PROFILE,PAGE} from './spl-test.mjs?v=5';
-import {sendTestJob} from './usb-print.mjs?v=6';
+import {sendTestJob} from './usb-print.mjs?v=7';
 import {jobPlan,assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
 import {openDocument} from './document-render.mjs?v=5';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='6'){fresh.searchParams.set('v','6');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='7'){fresh.searchParams.set('v','7');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
@@ -34,7 +35,7 @@ if(!document.getElementById('choose-printer')){
   $('choose-printer').disabled = busy || loading || !usbAvailable;
   $('output-color').disabled = busy || loading;
   $('printer-name').textContent = printer.name;
-  $('printer-capability').textContent = printer.color ? 'Color and grayscale · USB PDF printing' : 'Black and white · Samsung USB printing';
+  $('printer-capability').textContent = printer.color ? 'Color and grayscale · USB printing' : 'Black and white · Samsung USB printing';
   $('color-setting').hidden = !printer.color;
   $('mono-options').hidden = printer.color;
   $('drop-zone').hidden=!!selected;$('file-card').hidden=!selected;$('document-settings').hidden=!source;
@@ -159,7 +160,7 @@ if(!document.getElementById('choose-printer')){
     if(total*plan.copies>MAX_JOB_BYTES)throw Error('This print job is too large. Choose fewer pages or use Text mode.');
     parts.push(bytes);
    }
-   const bytes=printer.color ? wrapPdfJob(makePdfJob(parts,plan.copies)) : assembleJob(parts,plan.copies);
+   const bytes=printer.color ? makeColorJob(printer.language, parts, plan.copies) : assembleJob(parts,plan.copies);
    prepared={bytes,plan,name:selected.name,type:'document'};
    $('test-title').textContent='Print '+plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+'?';
    $('review-summary').textContent=selected.name+' · pages '+plan.pages.join(', ')+' · '+plan.copies+' cop'+(plan.copies===1?'y':'ies');
@@ -187,8 +188,8 @@ if(!document.getElementById('choose-printer')){
      ctx.fillStyle=label; ctx.fillRect(x,145,105,75);
      ctx.fillStyle='black'; ctx.fillText(label,x,250);
     });
-    bytes = makePdfJob([await compressPage(canvas,$('output-color').value==='color')],1);
-    bytes = wrapPdfJob(bytes);
+    const page = await compressPage(canvas, $('output-color').value === 'color');
+    bytes = makeColorJob(printer.language, [page], 1);
    } else { bytes = makeTestJob(); }
    prepared={bytes,plan:{pages:[1],copies:1,sheets:1},type:'test'};
    $('test-title').textContent='Print one test page?';
@@ -216,7 +217,7 @@ if(!document.getElementById('choose-printer')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.6','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.7','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',
     'Error: '+(error?error.name+' - '+error.message:'none'),'Cleanup: '+(report?.cleanupWarning||'Connection closed or no connection opened'),

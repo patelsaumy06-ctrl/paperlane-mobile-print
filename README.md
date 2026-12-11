@@ -1,10 +1,10 @@
 # Paperlane mobile
-Version 0.6.0. Print PDFs and photos from Android Chrome directly to a supported Samsung or Brother USB printer, without a desktop agent or separate phone app.
+Version 0.7.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
 2. Connect the powered-on printer with a USB data cable and OTG adapter if needed; load plain A4 paper.
-3. Tap Select USB printer to enable the matching driver. On a supported Brother, choose Color or Grayscale. Choose a PDF, JPG or PNG, check its preview, and choose pages, copies, rotation and Text/Photo mode.
+3. Tap Select USB printer to enable the matching driver. On a supported color printer, choose Color or Grayscale. Choose a PDF, JPG or PNG, check its preview, and choose pages, copies, rotation and Text/Photo mode.
 4. Tap Review & print. Pages are prepared locally. Confirm the sheet count and select the printer if prompted.
 5. Keep Chrome open and the cable connected. Check the paper after the transfer finishes.
 
@@ -13,6 +13,10 @@ Start with one page when validating a new document. Sent means USB acknowledged 
 ## Supported scope
 - Samsung USB 04e8:345b, SCX-4650 4x21S Series (the user's SCX-4021S family).
 - Brother HL-L8260CDW, HL-L8360CDW, and HL-L9310CDW with a standard USB printer interface. The browser renders a 150 dpi color or grayscale PDF for the onboard interpreter. Physical verification on these models is pending. [Brother specifications](https://support.brother.com/g/b/spec.aspx?c=sg&lang=en&prod=hll8260cdn_as_cn)
+- HP Color LaserJet Enterprise M553n/dn/x uses native PDF. [HP specifications](https://h30434.www3.hp.com/psg/attachments/psg/Software/324092/1/hp-clj-ent-m553-datasheet.pdf)
+- Canon Color imageCLASS LBP654Cdw and LBP664Cdw use PostScript 3. [LBP654Cdw specifications](https://www.usa.canon.com/support/p/color-imageclass-lbp654cdw) · [LBP664Cdw specifications](https://downloads.canon.com/nw/printer/products/printers-and-multifunction/imageclass-series/color-imageclass-lbp664cdw/setup-sheets/ic_lbp664cdw_SpecSheet_Final.pdf)
+- Epson WorkForce Pro WF-C5790 uses PostScript 3 emulation. [Epson specifications](https://epson.com/p/C11CG02201)
+- Connect to the printer’s USB device port. The new color profiles match the USB vendor and model name and require a classic printer interface (protocol 1 or 2) with bulk OUT. Use automatic language selection or the matching printer language if the printer offers that setting. Physical verification on these models is pending.
 - One PDF, JPG or PNG, up to 20 MB. Export Word to PDF first; export HEIC to JPG/PNG.
 - PDF page selection, 1-3 collated copies, up to 20 sheets including copies.
 - Portrait A4, whole-page fit with margins, one-sided.

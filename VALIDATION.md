@@ -19,3 +19,6 @@ A generated PNG with colored gradients also loaded in Photo mode and prepared a 
 
 ## Brother color USB update (v0.6)
 The three Brother profiles match the vendor and reported USB model, then use a standard printer interface with a bulk OUT endpoint. A simulated Brother selection exposed the color controls in the browser. The 25 automated tests cover RGB and grayscale samples, page and copy ordering, PDF offsets and job framing, alternate endpoints, model mismatch and the existing Samsung path. Poppler independently rendered the four-page sample with the expected RGB and gray values in collated order. A physical print on each Brother model is pending.
+
+## HP, Canon and Epson USB profiles (v0.7)
+31 tests pass. Simulated printer descriptors and bulk endpoints exercised HP M553 PDF jobs and Canon LBP654Cdw/LBP664Cdw and Epson WF-C5790 PostScript jobs. The test suite checks color and grayscale data, copy order, refusal of similar unsupported model names, and the 32 MB limit. An independent Ghostscript interpreter rendered four collated A4 PostScript pages with correctly oriented red, green, blue, black and grayscale samples. The new models require on-device validation of Android USB access, the advertised model descriptor, firmware language selection, and physical output.

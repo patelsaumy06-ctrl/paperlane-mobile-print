@@ -1,7 +1,7 @@
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 const port=Number(process.env.PAPERLANE_PREVIEW_PORT||4322);
-const exact=['index.html','app.js','usb.mjs','usb-print.mjs','spl-test.mjs','printer-models.mjs','color-pdf.mjs','document-core.mjs','document-render.mjs','style.css','icon.svg','COPYING.txt','THIRD-PARTY.txt','paperlane-starter.zip'];
+const exact=['index.html','app.js','usb.mjs','usb-print.mjs','spl-test.mjs','printer-models.mjs','color-pdf.mjs','color-job.mjs','document-core.mjs','document-render.mjs','style.css','icon.svg','COPYING.txt','THIRD-PARTY.txt','paperlane-starter.zip'];
 const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',svg:'image/svg+xml',zip:'application/zip',txt:'text/plain',wasm:'application/wasm',bcmap:'application/octet-stream',pfb:'application/octet-stream',ttf:'font/ttf'};
 http.createServer(async(req,res)=>{
  let name;try{name=decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1)||'index.html';}catch{res.writeHead(400);res.end();return;}
