@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sendTestJob} from '../docs/usb-print.mjs';
+test('Brother document uses the discovered interface and endpoint; driver mismatches and IPP-only interfaces refuse writes',async()=>{
+ const {device,calls,received}=fake({vendorId:0x04f9});
+ device.productName='HL-L8360CDW series';
+ const iface=device.configuration.interfaces[0];
+ iface.interfaceNumber=4;
+ iface.alternate.endpoints[0].endpointNumber=5;
+ const bytes=Uint8Array.of(1,2,3);
+ await assert.rejects(sendTestJob(device,bytes),/printer changed/);
+ assert.deepEqual(calls,[]);
+ await sendTestJob(device,bytes,{language:'pdf'});
+ assert.deepEqual(calls,['open','claim:4','write:5','release:4','close']);
+ assert.deepEqual(received[0],bytes);
+ calls.length=0; iface.alternate.interfaceProtocol=4;
+ await assert.rejects(sendTestJob(device,bytes,{language:'pdf'}),/interface/);
+ assert.deepEqual(calls,[]);
+});
 function fake({vendorId=0x04e8,productId=0x345b,write,protocol=2,closeError=false}={}){
  const calls=[],received=[];
  const alternate={alternateSetting:0,interfaceClass:7,interfaceProtocol:protocol,endpoints:[{direction:'out',type:'bulk',endpointNumber:2}]};

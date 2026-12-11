@@ -16,3 +16,6 @@ The real printer and Android memory/performance are unavailable in the browser t
 PDF.js 6.5.438 was downloaded from the npm registry and its tarball verified against the registry's SHA-512 integrity. Runtime assets are self-hosted; no third-party PDF service receives documents.
 
 A generated PNG with colored gradients also loaded in Photo mode and prepared a one-sheet confirmation. Canceling returned to the enabled print controls; no captured browser errors occurred.
+
+## Brother color USB update (v0.6)
+The three Brother profiles match the vendor and reported USB model, then use a standard printer interface with a bulk OUT endpoint. A simulated Brother selection exposed the color controls in the browser. The 25 automated tests cover RGB and grayscale samples, page and copy ordering, PDF offsets and job framing, alternate endpoints, model mismatch and the existing Samsung path. Poppler independently rendered the four-page sample with the expected RGB and gray values in collated order. A physical print on each Brother model is pending.

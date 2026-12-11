@@ -1,9 +1,9 @@
 {
   "name": "paperlane",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
-  "description": "Mobile PDF and photo printing over USB for Samsung 04e8:345b",
+  "description": "Mobile PDF and photo printing over USB for supported Samsung and Brother laser printers",
   "engines": {
     "node": ">=22"
   },
@@ -11,7 +11,7 @@
     "start": "node scripts/preview.mjs",
     "test": "node --test tests/*.test.mjs",
     "check": "node --check docs/app.js && node --check docs/usb.mjs && node --check docs/spl-test.mjs && node --check docs/usb-print.mjs && node --check scripts/preview.mjs && node --check docs/document-core.mjs && node --check docs/document-render.mjs",
-    "test:usb": "node --test tests/usb.test.mjs tests/usb-print.test.mjs tests/spl.test.mjs tests/document.test.mjs"
+    "test:usb": "node --test tests/usb.test.mjs tests/usb-print.test.mjs tests/spl.test.mjs tests/document.test.mjs tests/color.test.mjs"
   },
   "license": "GPL-2.0-only"
 }

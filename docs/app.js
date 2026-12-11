@@ -1,17 +1,22 @@
+import {samsung, identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs';
+import {compressPage, makePdfJob, wrapPdfJob} from './color-pdf.mjs';
 import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
 import {makeTestJob,encodeTestRaster,PROFILE,PAGE} from './spl-test.mjs?v=5';
-import {sendTestJob} from './usb-print.mjs?v=5';
+import {sendTestJob} from './usb-print.mjs?v=6';
 import {jobPlan,assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
 import {openDocument} from './document-render.mjs?v=5';
-if(!document.getElementById('document-settings')){
+if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='5'){fresh.searchParams.set('v','5');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='6'){fresh.searchParams.set('v','6');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
  const usbAvailable=window.isSecureContext&&typeof navigator.usb?.requestDevice==='function';
  let selected=null,source=null,objectUrl=null,mode='usb',busy=false,loading=false,previewPage=1;
  let selectionVersion=0,previewVersion=0,controller=null,previewController=null,prepared=null;
+ let printer = samsung;
+ let usbDevice = null;
+ const outputLabel = () => printer.color ? ($('output-color').value === 'color' ? 'Color' : 'Grayscale') : 'Black and white';
  const history=[];
  function showScreen(next,focus=true){
   const screen=['print','activity','help'].includes(next)?next:'print';
@@ -26,6 +31,12 @@ if(!document.getElementById('document-settings')){
  function message(text,error=false){$('message').textContent=text;$('message').classList.toggle('error',error);$('message').hidden=!text;}
  function settings(){return {rotation:Number($('rotation').value),quality:$('quality').value};}
  function update(){
+  $('choose-printer').disabled = busy || loading || !usbAvailable;
+  $('output-color').disabled = busy || loading;
+  $('printer-name').textContent = printer.name;
+  $('printer-capability').textContent = printer.color ? 'Color and grayscale · USB PDF printing' : 'Black and white · Samsung USB printing';
+  $('color-setting').hidden = !printer.color;
+  $('mono-options').hidden = printer.color;
   $('drop-zone').hidden=!!selected;$('file-card').hidden=!selected;$('document-settings').hidden=!source;
   $('document-badge').textContent=loading?'OPENING':source?source.count+' PAGE'+(source.count===1?'':'S'):'ONE FILE';
   $('phone-options').hidden=mode!=='phone';$('usb-options').hidden=mode!=='usb';
@@ -39,7 +50,7 @@ if(!document.getElementById('document-settings')){
   $('connect-usb').disabled=busy||loading||!usbAvailable;$('print-test').disabled=busy||loading||!usbAvailable;
   $('main-action').disabled=busy||loading||(mode==='usb'&&!usbAvailable);
   $('main-action-label').textContent=busy?'Working…':loading?'Opening document…':mode==='usb'&&!usbAvailable?'Open in Android Chrome':!source?'Choose a document':mode==='usb'?'Review & print':'Open document to print';
-  $('action-hint').textContent=busy?'Keep this page open':source?(mode==='usb'?'A4 · black & white · choose pages above':selected.name):'Samsung USB · PDFs and photos';
+  $('action-hint').textContent=busy?'Keep this page open':source?(mode==='usb'?'A4 · '+outputLabel()+' · '+printer.name:selected.name):printer.name+' · USB';
   $('action-type').textContent=mode==='usb'?'USB PRINT':'SYSTEM';
   $('privacy-copy').textContent=mode==='usb'?'Your document is processed on this phone and sent only to the USB printer you select.':'Your file stays here until you open or share it.';
   if(source){try{const plan=jobPlan($('page-range').value,source.count,$('copies').value);$('plan-summary').textContent=plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+' · fit whole page · one-sided';}catch(e){$('plan-summary').textContent=e.message;}}
@@ -86,16 +97,32 @@ if(!document.getElementById('document-settings')){
  $('remove-file').addEventListener('click',()=>{if(!busy&&!loading)clearFile().then(()=>message(''));});
  async function preview(){
   if(!source)return;const version=++previewVersion;previewController?.abort();const local=new AbortController();previewController=local;
-  const canvas=document.createElement('canvas');canvas.width=608;canvas.height=864;canvas.setAttribute('aria-label','A4 monochrome print layout, page '+previewPage);
+  const canvas=document.createElement('canvas');canvas.width=608;canvas.height=864;canvas.setAttribute('aria-label','A4 '+outputLabel()+' print layout, page '+previewPage);
   $('preview-note').textContent='Preparing preview…';update();
   try{
    const opts=settings();await source.paint(previewPage,canvas,{...opts,signal:local.signal,margin:15});
+   if (!printer.color || $('output-color').value === 'gray') {
    const context=canvas.getContext('2d'),data=context.getImageData(0,0,608,864);
-   for(let y=0;y<864;y++)for(let x=0;x<608;x++){const i=(y*608+x)*4,v=blackPixel(data.data[i],data.data[i+1],data.data[i+2],data.data[i+3],x,y,opts.quality)?0:255;data.data[i]=data.data[i+1]=data.data[i+2]=v;data.data[i+3]=255;}
+   for(let y=0;y<864;y++)for(let x=0;x<608;x++){const i=(y*608+x)*4,v=printer.color ? Math.round(.2126*data.data[i]+.7152*data.data[i+1]+.0722*data.data[i+2]) : blackPixel(data.data[i],data.data[i+1],data.data[i+2],data.data[i+3],x,y,opts.quality)?0:255;data.data[i]=data.data[i+1]=data.data[i+2]=v;data.data[i+3]=255;}
    context.putImageData(data,0,0);
+   }
    if(version===previewVersion){$('preview').replaceChildren(canvas);$('preview-note').textContent='A4 layout preview · printed detail may differ at full resolution';}
   }catch(e){if(!local.signal.aborted&&version===previewVersion)$('preview-note').textContent='Preview unavailable: '+e.message;}
  }
+ $('choose-printer').addEventListener('click', async () => {
+  busy = true; update();
+  try {
+   const device = await navigator.usb.requestDevice({filters:chooserFilters});
+   const model = identifyPrinter(device);
+   printInterface(device, model.language);
+   printer = model; usbDevice = device; prepared = null;
+   $('output-color').value = 'color';
+   message('Selected '+model.name+'.');
+  } catch (error) {
+   if (error.name !== 'NotFoundError') message(error.message, true);
+  } finally { busy = false; update(); preview(); }
+ });
+ $('output-color').addEventListener('change', () => { prepared=null; update(); preview(); });
  $('preview-prev').addEventListener('click',()=>{previewPage--;preview();});
  $('preview-next').addEventListener('click',()=>{previewPage++;preview();});
  for(const id of ['page-range','copies'])$(id).addEventListener('input',()=>{prepared=null;update();});
@@ -107,13 +134,21 @@ if(!document.getElementById('document-settings')){
   if(busy||loading||!source)return;
   let plan;try{plan=jobPlan($('page-range').value,source.count,$('copies').value);}catch(e){return message(e.message,true);}
   busy=true;controller=new AbortController();$('stop-test').hidden=false;prepared=null;previewController?.abort();update();
-  const canvas=document.createElement('canvas');canvas.width=PAGE.width/2;canvas.height=PAGE.height/2;
+  const canvas=document.createElement('canvas');canvas.width=printer.color ? 1240 : PAGE.width/2;canvas.height=printer.color ? 1754 : PAGE.height/2;
   const parts=[],opts=settings();let total=0;
   try{
    for(let index=0;index<plan.pages.length;index++){
     if(controller.signal.aborted)throw new DOMException('Preparation stopped','AbortError');
     message('Preparing page '+plan.pages[index]+' ('+(index+1)+' of '+plan.pages.length+') on your phone…');
-    await source.paint(plan.pages[index],canvas,{...opts,signal:controller.signal,margin:60});
+    await source.paint(plan.pages[index],canvas,{...opts,signal:controller.signal,margin:printer.color ? 31 : 60});
+    if (printer.color) {
+     const page = await compressPage(canvas, $('output-color').value === 'color', controller.signal);
+     controller.signal.throwIfAborted();
+     total += page.bytes.length;
+     if (total > MAX_JOB_BYTES) throw Error('Job exceeds 32 MB. Choose fewer pages.');
+     parts.push(page);
+     continue;
+    }
     const raster=new Uint8Array(PAGE.stride*PAGE.height),context=canvas.getContext('2d',{willReadFrequently:true});
     for(let row=0;row<canvas.height;row+=64){
      if(controller.signal.aborted)throw new DOMException('Preparation stopped','AbortError');
@@ -124,31 +159,55 @@ if(!document.getElementById('document-settings')){
     if(total*plan.copies>MAX_JOB_BYTES)throw Error('This print job is too large. Choose fewer pages or use Text mode.');
     parts.push(bytes);
    }
-   const bytes=assembleJob(parts,plan.copies);
+   const bytes=printer.color ? wrapPdfJob(makePdfJob(parts,plan.copies)) : assembleJob(parts,plan.copies);
    prepared={bytes,plan,name:selected.name,type:'document'};
    $('test-title').textContent='Print '+plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+'?';
    $('review-summary').textContent=selected.name+' · pages '+plan.pages.join(', ')+' · '+plan.copies+' cop'+(plan.copies===1?'y':'ies');
-   $('review-description').textContent='Black and white · fit whole page · one-sided · '+(opts.rotation?'rotated '+opts.rotation+'°':'no extra rotation')+'. Your document will be sent to the Samsung printer you select.';
+   $('review-description').textContent=outputLabel()+' · fit whole page · one-sided · '+(opts.rotation?'rotated '+opts.rotation+'°':'no extra rotation')+'. Printer: '+printer.name+'.';
    $('confirm-test').textContent='Print '+plan.sheets+' sheet'+(plan.sheets===1?'':'s');message('');$('test-dialog').showModal();
   }catch(e){prepared=null;message(e.name==='AbortError'?'Preparation stopped. Nothing was sent.':e.message,true);}
   finally{canvas.width=canvas.height=1;controller=null;busy=false;$('stop-test').hidden=true;update();}
  }
  $('main-action').addEventListener('click',()=>{if(!source)return $('file').click();if(mode==='phone')return $('device-print').click();prepareDocument();});
- $('print-test').addEventListener('click',()=>{
-  if(busy||loading)return;prepared={bytes:makeTestJob(),plan:{pages:[1],copies:1,sheets:1},name:'Built-in test page',type:'test'};
-  $('test-title').textContent='Print one test page?';$('review-summary').textContent='Samsung · one A4 sheet · black and white';
-  $('review-description').textContent='This prints the built-in text and line pattern. Your selected document will not be sent.';$('confirm-test').textContent='Print one test page';$('test-dialog').showModal();
+ $('print-test').addEventListener('click', async () => {
+  if (busy || loading) return;
+  busy = true; update();
+  try {
+   let bytes;
+   if (printer.color) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 620; canvas.height = 877;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white'; ctx.fillRect(0,0,620,877);
+    ctx.fillStyle = 'black'; ctx.font = '24px sans-serif';
+    ctx.fillText('Paperlane USB print test',32,75);
+    ctx.font = '18px sans-serif'; ctx.fillText(printer.name,32,112);
+    ['Red','Green','Blue','Black'].forEach((label,index) => {
+     const x=32+index*140;
+     ctx.fillStyle=label; ctx.fillRect(x,145,105,75);
+     ctx.fillStyle='black'; ctx.fillText(label,x,250);
+    });
+    bytes = makePdfJob([await compressPage(canvas,$('output-color').value==='color')],1);
+    bytes = wrapPdfJob(bytes);
+   } else { bytes = makeTestJob(); }
+   prepared={bytes,plan:{pages:[1],copies:1,sheets:1},type:'test'};
+   $('test-title').textContent='Print one test page?';
+   $('review-summary').textContent=printer.name+' · one A4 sheet · '+outputLabel();
+   $('review-description').textContent='Print the built-in test pattern to check the paper output.';
+   $('confirm-test').textContent='Print one test page'; $('test-dialog').showModal();
+  } catch(error) { message(error.message,true); }
+  finally { busy=false; update(); }
  });
  $('cancel-test').addEventListener('click',()=>{prepared=null;$('test-dialog').close();});
  $('test-dialog').addEventListener('cancel',()=>{prepared=null;});
  $('stop-test').addEventListener('click',()=>controller?.abort());
  $('confirm-test').addEventListener('click',async()=>{
-  if(busy||!prepared)return;const job=prepared;prepared=null;$('test-dialog').close();busy=true;update();message('Choose your Samsung printer.');
+  if(busy||!prepared)return;const job=prepared;prepared=null;$('test-dialog').close();busy=true;update();message('Connecting to '+printer.name+'…');
   let report,error,title,detail;controller=new AbortController();
   try{
-   const device=await navigator.usb.requestDevice({filters:[{vendorId:PROFILE.vendorId,productId:PROFILE.productId}]});
+   const device=usbDevice || await navigator.usb.requestDevice({filters:[{vendorId:PROFILE.vendorId,productId:PROFILE.productId}]});
    $('stop-test').hidden=false;
-   report=await sendTestJob(device,job.bytes,{signal:controller.signal,onProgress:p=>message('Sending '+Math.round(p.bytesSent/p.totalBytes*100)+'% · keep Chrome open and the cable connected.')});
+   report=await sendTestJob(device,job.bytes,{language:printer.language,signal:controller.signal,onProgress:p=>message('Sending '+Math.round(p.bytesSent/p.totalBytes*100)+'% · keep Chrome open and the cable connected.')});
    title='Sent to printer — check the paper';
    detail=job.plan.sheets+' sheet'+(job.plan.sheets===1?'':'s')+' requested. All bytes were acknowledged over USB. Paperlane cannot confirm physical completion.';
   }catch(e){error=e;report=e.printReport;title=report?.outputMayHaveStarted?'Print result unknown':'Nothing sent';
@@ -157,7 +216,7 @@ if(!document.getElementById('document-settings')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.5','Target: Samsung 04e8:345b / interface 1 / OUT 2','Job type: '+job.type,
+    'Paperlane document printing v0.6','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',
     'Error: '+(error?error.name+' - '+error.message:'none'),'Cleanup: '+(report?.cleanupWarning||'Connection closed or no connection opened'),
@@ -169,7 +228,7 @@ if(!document.getElementById('document-settings')){
   if(busy||loading)return;busy=true;update();let report,error;
   try{report=await probePrinter(await navigator.usb.requestDevice({filters:[{classCode:7}]}));}
   catch(e){error=e;report=e.report;}
-  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Choose your document and tap Review & print.'),JSON.stringify({version:'0.5',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
+  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.5',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
  });
  $('copy-diagnostics').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('usb-diagnostics').value);message('Connection details copied.');}catch{$('usb-diagnostics').focus();$('usb-diagnostics').select();message('Select and copy the details above.');}});
  $('usb-support').textContent=usbAvailable?'Open directly in Android Chrome, connect the powered-on printer and load A4 paper.':'USB is unavailable in this browser. Open this HTTPS site directly in Android Chrome.';
