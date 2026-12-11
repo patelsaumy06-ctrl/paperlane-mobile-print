@@ -20,7 +20,7 @@ Start with one page when validating a new document. Sent means USB acknowledged 
 - Built-in test page and access-only diagnostic remain available.
 - System print opens the file for an existing phone print service; USB settings apply to Paperlane USB mode only.
 
-The user's photo on 8 December 2026 confirms the built-in test page printed legibly, with its line pattern intact. The PDF/photo conversion is new and still requires physical document output validation. Other printers, duplex, color, automatic scanning/cropping and live paper/toner status are not supported.
+The user's photo on 8 December 2026 confirms the built-in test page printed legibly, with its line pattern intact. On 11 December 2026 the owner confirmed successful black-and-white printing of a real document from Android Chrome over USB. Other printers, duplex, color, automatic scanning/cropping and live paper/toner status are not supported.
 
 ## Privacy and browser requirements
 Documents, previews and activity stay in browser memory; they are not uploaded to a document server. Bundled PDF.js runs locally. USB data is sent only after explicit review, confirmation and device selection. Reports omit filenames, document contents and serial numbers. Activity resets on reload.
