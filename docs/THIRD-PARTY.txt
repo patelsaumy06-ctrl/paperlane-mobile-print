@@ -1,4 +1,4 @@
-Paperlane mobile v0.10 application/encoder code: GPL-2.0-only. See COPYING.txt.
+Paperlane mobile v0.11 application/encoder code: GPL-2.0-only. See COPYING.txt.
 Complete mobile source: https://github.com/patelsaumy06-ctrl/paperlane-mobile-print (includes tests and preview server).
 
 The SPL/QPDL encoder adapts format logic and raster transformations from SpliX,

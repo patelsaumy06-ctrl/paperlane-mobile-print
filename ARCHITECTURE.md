@@ -1,5 +1,5 @@
 # Mobile-only architecture
-Version 0.10.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
+Version 0.11.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
 
 ## Document pipeline
 File validation → local PDF.js or ImageBitmap rendering → preview and USB selection → page and copy validation → sequential rasterization → encoding for the selected printer → review → confirmed USB transfer.
@@ -24,4 +24,4 @@ For HP, Canon and Epson printers outside the fixed profiles, selection looks for
 The entire job is prepared before opening the print session. No document data is sent by preview, preparation or access-only diagnostics. Canceling review discards prepared bytes. Stopping transmission cannot retract bytes already received.
 
 ## State and delivery
-Local File/object URLs and session activity are memory-only. Reports exclude filenames, content and serial numbers. System print delegates the selected file to a phone viewer/installed service and is independent of USB rendering settings. Versioned entry assets and ?v=10 avoid the stale HTML observed with v0.4.
+Local File/object URLs and session activity are memory-only. Reports exclude filenames, content and serial numbers. System print delegates the selected file to a phone viewer/installed service and is independent of USB rendering settings. Versioned entry assets and ?v=11 avoid the stale HTML observed with v0.4.
