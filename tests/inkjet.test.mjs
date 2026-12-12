@@ -23,6 +23,25 @@ function device(vendorId,productName,protocol=2){
       writes.push(Buffer.from(bytes));return {status:'ok',bytesWritten:bytes.length};
     }};
 }
+for(const [vendorId,productId,language,names] of [
+  [0x04b8,0x1188,'escpr',['EPSON L3210 Series','Epson EcoTank L3210','L3210']],
+  [0x04a9,0x183a,'bjc-G3000-series',['Canon G2010 series','Canon PIXMA G2010','G2010']],
+  [0x03f0,0x3654,'pcl3gui',['DeskJet 2300 series','HP DeskJet 2331 All-in-One Printer','DeskJet 2331']]
+])test(names[1]+' selects the color profile by name or missing-name USB ID',()=>{
+  for(const name of [...names,null,'  ']){
+    const d={...device(vendorId,name),productId};
+    const model=identifyPrinter(d);
+    assert.ok(model.inkjet && model.color);
+    assert.equal(model.language,language);
+    assert.equal(printInterface(d,language).output,3);
+    if(model.name.includes('2300'))assert.match(model.status,/2331/);
+  }
+  assert.equal(identifyPrinter(device(vendorId,names[2],4)).language,'ipp');
+  assert.throws(()=>identifyPrinter({...device(vendorId,null),productId:productId+1}));
+  assert.throws(()=>identifyPrinter({...device(vendorId,names[2]+'0'),productId}));
+  assert.throws(()=>identifyPrinter({...device(0x04f9,null),productId}));
+});
+
 test('exact inkjet matching, IPP priority, unsupported protocols and wrong driver protection',async()=>{
   for(const [vendor,name,lang] of [[0x03f0,'HP DeskJet Ink Advantage 2135','pcl3gui'],
     [0x04a9,'Canon PIXMA MG2570S','bjc-MG2500-series'],[0x04b8,'EPSON L3250 Series','escpr'],
@@ -89,6 +108,7 @@ test('DeskJet page contains the expected red and blue samples on 3296 rows',asyn
   }
   assert.ok(page.subarray(p).toString().startsWith('\x1b*rC\f'));
   await transfer(device(0x03f0,'DeskJet 2130 Series'),page);
+  await transfer(device(0x03f0,'HP DeskJet 2331 All-in-One Printer'),page);
 });
 async function transfer(d,bytes){
   const {language}=identifyPrinter(d);
@@ -110,6 +130,7 @@ test('ESC/P-R reference A4 frame matches Epson 1.8.10 with normalized clock',asy
   assert.equal(createHash('sha256').update(bytes).digest('hex'),'dc312d5d19d0971f74112202ea726213378d2c161d92aec120bfbfd172a9515a');
   assert.deepEqual([...packEpson(new Uint8Array(129*3))],[128,0,0,0]);
   await transfer(device(0x04b8,'EPSON L3110 Series'),bytes);
+  await transfer(device(0x04b8,'EPSON L3210 Series'),bytes);
 });
 
 test('inkjet limits, collation, cancellation and incompatible parts',async()=>{
@@ -157,7 +178,7 @@ test('worker loads the local driver and transfers the page through the mobile pr
   await assert.rejects(pending,{name:'AbortError'});
 });
 
-const profiles=['G1000','G2000','G3000','G4000','MG2400','MG2500','E400','E410','iP2700','iP2800','TS3100',
+const profiles=['G1000','G2000','G2010','G3000','G4000','MG2400','MG2500','E400','E410','iP2700','iP2800','TS3100',
   'L120','L130','L210','L310','L1300','L1800'];
 for(const model of profiles)test(model+' renders a color sample using the bundled driver and sends a complete job',async()=>{
   const canon=!model.startsWith('L');

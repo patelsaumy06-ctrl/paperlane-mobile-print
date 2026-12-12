@@ -1,5 +1,5 @@
 # Paperlane mobile
-Version 0.9.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.10.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
@@ -13,14 +13,20 @@ Start with one page when validating a new document. Sent means USB acknowledged 
 ## Home printers (experimental)
 HP DeskJet, Canon PIXMA and Epson EcoTank are families with varying USB support. Use **Select USB printer** to query the device, then **Color** and **Print a test page**. Check the four labeled swatches on A4 before sending a longer job.
 
-If the device offers bidirectional [IPP over USB](https://github.com/OpenPrinting/ipp-usb), Paperlane checks Print-Job, color and document formats. Otherwise it looks for a built-in driver using the USB vendor and exact product name. The direct drivers require a printer-class interface with subclass 1, protocol 1 or 2 and a bulk output endpoint. Physical color output is unverified.
+If the device offers bidirectional [IPP over USB](https://github.com/OpenPrinting/ipp-usb), Paperlane checks Print-Job, color and document formats. Otherwise it looks for a built-in driver using the USB vendor and exact product name. If Chrome omits the product name, the three USB ID pairs below can supply it. The direct drivers require a printer-class interface with subclass 1, protocol 1 or 2 and a bulk output endpoint. Physical color output is unverified.
 
 | Non-IPP color driver | Examples of matching USB series |
 |---|---|
-| HP PCL3GUI, 300 dpi draft | DeskJet 1010, 1110, 1200, 1510, 2130, 2300, 3630 |
-| Canon BJ raster | PIXMA iP2700, iP2800, E400, E410, MG2400, MG2500, G1000, G2000, G3000, G4000, TS3100 |
+| HP PCL3GUI, 300 dpi draft | DeskJet 1010, 1110, 1200, 1510, 2130, 2300 (including 2331), 3630 |
+| Canon BJ raster | PIXMA iP2700, iP2800, E400, E410, MG2400, MG2500, G1000, G2000, G2010, G3000, G4000, TS3100 |
 | Epson ESC/P2 | EcoTank L120, L130, L210, L310, L1300, L1800 |
-| Epson ESC/P-R, 360 dpi | EcoTank L3110, L3150, L3250, ET-2720, ET-2800, ET-2850 and others |
+| Epson ESC/P-R, 360 dpi | EcoTank L3110, L3150, L3210, L3250, ET-2720, ET-2800, ET-2850 and others |
+
+### USB color profiles added in v0.10
+
+- **Epson EcoTank L3210** (04b8:1188) uses the [reported ESC/P-R1 command set](https://forum.dug.net.pl/viewtopic.php?id=32450) with 360 dpi A4 plain-paper settings. The bundled reference filter has no dedicated L3210 PPD.
+- **Canon PIXMA G2010** (04a9:183a) uses the [G3010 compatibility profile](https://gist.github.com/aaxyat/9b76098a9e9105f4470ee0f6ff622e1d). The bundled Gutenprint G3000 series entry uses the same internal model 17001000 and parameters as G3010.
+- **HP DeskJet 2331** can appear as [DeskJet 2300 series](https://support.hp.com/ca-en/printer-setup/hp-deskjet-2300-all-in-one-printer-series/30268694/model/33691589) (03f0:3654). It uses [HP PCL 3 GUI](https://support.hp.com/my-en/product/product-specs/null/model/33691589) in 300 dpi draft mode.
 
 See the [exact name mappings](docs/inkjet-models.mjs) for regional variants and [driver sources and build instructions](drivers/README.md). A family name alone cannot determine compatibility. If no driver matches, use Check USB access only to copy the descriptor and interface report.
 

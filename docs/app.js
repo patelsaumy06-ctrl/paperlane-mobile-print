@@ -1,17 +1,17 @@
-import {identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs?v=9';
-import {inspectHomePrinter,sendHomeJob} from './ipp-usb.mjs';
+import {identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs?v=10';
+import {inspectHomePrinter,sendHomeJob} from './ipp-usb.mjs?v=10';
 import {prepareHomePage,buildHomeJob} from './home-job.mjs';
 import {prepareInkjetPage,buildInkjetJob} from './inkjet-job.mjs';
 import {compressPage} from './color-pdf.mjs';
 import {makeColorJob} from './color-job.mjs';
 import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
 import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
-import {sendTestJob} from './usb-print.mjs?v=9';
+import {sendTestJob} from './usb-print.mjs?v=10';
 import {jobPlan,assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
 import {openDocument} from './document-render.mjs?v=5';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='9'){fresh.searchParams.set('v','9');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='10'){fresh.searchParams.set('v','10');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
@@ -248,7 +248,7 @@ if(!document.getElementById('choose-printer')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.9','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.10','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Format: '+(printer.capabilities?.format || printer.language),
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',
@@ -261,7 +261,7 @@ if(!document.getElementById('choose-printer')){
   if(busy||loading)return;busy=true;update();let report,error;
   try{report=await probePrinter(await navigator.usb.requestDevice({filters:[{classCode:7}]}));}
   catch(e){error=e;report=e.report;}
-  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.9',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
+  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.10',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
  });
  $('copy-diagnostics').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('usb-diagnostics').value);message('Connection details copied.');}catch{$('usb-diagnostics').focus();$('usb-diagnostics').select();message('Select and copy the details above.');}});
  $('usb-support').textContent=usbAvailable?'Open directly in Android Chrome, connect the powered-on printer and load A4 paper.':'USB is unavailable in this browser. Open this HTTPS site directly in Android Chrome.';

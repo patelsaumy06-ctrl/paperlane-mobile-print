@@ -1,5 +1,5 @@
 # Mobile-only architecture
-Version 0.9.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
+Version 0.10.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
 
 ## Document pipeline
 File validation → local PDF.js or ImageBitmap rendering → preview and USB selection → page and copy validation → sequential rasterization → encoding for the selected printer → review → confirmed USB transfer.
@@ -13,6 +13,8 @@ Color documents use a 1240 × 1754 pixel canvas with a 31-pixel margin. Classic 
 spl-test.mjs retains the hardware-tested fixed-page encoder: 600 dpi QPDL v3, 4864-pixel width, 128-row bands, byte-column transpose/invert, algorithm 0x11 run/literal compression, explicit little-endian fields, checksums and one-page end records. Document mode feeds this encoder arbitrary packed pixels. No Samsung binaries or firmware are included.
 
 ## Non-IPP inkjets
+Direct inkjet profiles match an exact product name and vendor. When the name is empty, only a documented vendor/product pair can supply the series name. An unrecognized nonempty name remains unsupported. The same printer-class interface and endpoint checks apply in both cases.
+
 For a matched USB inkjet the app creates a module worker per page. HP mode 10 and Epson ESC/P-R are encoded in JavaScript. Canon BJ raster and Epson ESC/P2 use a local WebAssembly build of Gutenprint with a 96 MiB linear-memory ceiling and no filesystem. Only the matching format is emitted. The main thread verifies the profile, page count, total size and USB interface before transmitting. Cancellation during preparation terminates the worker. Completed standalone sheets are collated in memory.
 
 ## USB transport
@@ -22,4 +24,4 @@ For HP, Canon and Epson printers outside the fixed profiles, selection looks for
 The entire job is prepared before opening the print session. No document data is sent by preview, preparation or access-only diagnostics. Canceling review discards prepared bytes. Stopping transmission cannot retract bytes already received.
 
 ## State and delivery
-Local File/object URLs and session activity are memory-only. Reports exclude filenames, content and serial numbers. System print delegates the selected file to a phone viewer/installed service and is independent of USB rendering settings. Versioned entry assets and ?v=9 avoid the stale HTML observed with v0.4.
+Local File/object URLs and session activity are memory-only. Reports exclude filenames, content and serial numbers. System print delegates the selected file to a phone viewer/installed service and is independent of USB rendering settings. Versioned entry assets and ?v=10 avoid the stale HTML observed with v0.4.

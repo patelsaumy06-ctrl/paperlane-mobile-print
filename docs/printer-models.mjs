@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import {PROFILE} from './spl-test.mjs';
 import {printerInterfaces} from './usb.mjs';
-import {inkjetProfile} from './inkjet-models.mjs';
+import {inkjetProfile} from './inkjet-models.mjs?v=10';
 
 export const samsung = {name: 'Samsung SCX-4650 4x21S', language: 'spl', color: false};
 const colorModels = [
