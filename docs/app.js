@@ -1,16 +1,17 @@
-import {identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs?v=8';
+import {identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs?v=9';
 import {inspectHomePrinter,sendHomeJob} from './ipp-usb.mjs';
 import {prepareHomePage,buildHomeJob} from './home-job.mjs';
+import {prepareInkjetPage,buildInkjetJob} from './inkjet-job.mjs';
 import {compressPage} from './color-pdf.mjs';
 import {makeColorJob} from './color-job.mjs';
 import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
 import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
-import {sendTestJob} from './usb-print.mjs?v=8';
+import {sendTestJob} from './usb-print.mjs?v=9';
 import {jobPlan,assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
 import {openDocument} from './document-render.mjs?v=5';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='8'){fresh.searchParams.set('v','8');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='9'){fresh.searchParams.set('v','9');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
@@ -148,9 +149,11 @@ if(!document.getElementById('choose-printer')){
  $('share-file').addEventListener('click',async()=>{try{await navigator.share({files:[selected],title:selected.name});}catch(e){if(e.name!=='AbortError')message('Sharing is unavailable. Use Open full document.',true);}});
  function colorPage(canvas,sheets,signal){
   const color=$('output-color').value==='color';
+  if(printer.inkjet)return prepareInkjetPage(canvas,printer.language,color,signal);
   return printer.language==='ipp' ? prepareHomePage(canvas,printer.capabilities,color,sheets,signal) : compressPage(canvas,color,signal);
  }
  function colorJob(parts,copies){
+  if(printer.inkjet)return buildInkjetJob(parts,copies,printer.language);
   return printer.language==='ipp' ? buildHomeJob(parts,copies,printer.capabilities,$('output-color').value==='color') : makeColorJob(printer.language,parts,copies);
  }
  async function prepareDocument(){
@@ -186,7 +189,7 @@ if(!document.getElementById('choose-printer')){
    prepared={bytes,plan,name:selected.name,type:'document'};
    $('test-title').textContent='Print '+plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+'?';
    $('review-summary').textContent=selected.name+' · pages '+plan.pages.join(', ')+' · '+plan.copies+' cop'+(plan.copies===1?'y':'ies');
-   $('review-description').textContent=outputLabel()+' · fit whole page · one-sided · '+(opts.rotation?'rotated '+opts.rotation+'°':'no extra rotation')+'. Printer: '+printer.name+'.';
+   $('review-description').textContent=outputLabel()+' · fit whole page · one-sided · '+(opts.rotation?'rotated '+opts.rotation+'°':'no extra rotation')+'. Printer: '+printer.name+'.'+(printer.inkjet?' Experimental driver. Try a single test page first.':'');
    $('confirm-test').textContent='Print '+plan.sheets+' sheet'+(plan.sheets===1?'':'s');message('');$('test-dialog').showModal();
   }catch(e){prepared=null;message(e.name==='AbortError'?'Preparation stopped. Nothing was sent.':e.message,true);}
   finally{canvas.width=canvas.height=1;controller=null;busy=false;$('stop-test').hidden=true;update();}
@@ -195,6 +198,11 @@ if(!document.getElementById('choose-printer')){
  $('print-test').addEventListener('click', async () => {
   if (busy || loading || !usbDevice) return;
   busy = true; update();
+  if(printer.inkjet){
+   controller=new AbortController();
+   $('stop-test').hidden=false;
+   message('Preparing the inkjet test page on this phone…');
+  }
   try {
    let bytes;
    if (printer.color) {
@@ -210,16 +218,16 @@ if(!document.getElementById('choose-printer')){
      ctx.fillStyle=label; ctx.fillRect(x,145,105,75);
      ctx.fillStyle='black'; ctx.fillText(label,x,250);
     });
-    const page = await colorPage(canvas,1);
+    const page = await colorPage(canvas,1,controller?.signal);
     bytes = colorJob([page],1);
    } else { bytes = makeTestJob(); }
    prepared={bytes,plan:{pages:[1],copies:1,sheets:1},type:'test'};
    $('test-title').textContent='Print one test page?';
    $('review-summary').textContent=printer.name+' · one A4 sheet · '+outputLabel();
-   $('review-description').textContent='Print the built-in test pattern to check the paper output.';
-   $('confirm-test').textContent='Print one test page'; $('test-dialog').showModal();
-  } catch(error) { message(error.message,true); }
-  finally { busy=false; update(); }
+   $('review-description').textContent=printer.inkjet?'Experimental driver. Load plain A4 and check the four labeled swatches on the page.':'Print the built-in test pattern to check the paper output.';
+   $('confirm-test').textContent='Print one test page'; message(''); $('test-dialog').showModal();
+  } catch(error) { message(error.name==='AbortError'?'Preparation stopped. Nothing was sent.':error.message,true); }
+  finally { controller=null; $('stop-test').hidden=true; busy=false; update(); }
  });
  $('cancel-test').addEventListener('click',()=>{prepared=null;$('test-dialog').close();});
  $('test-dialog').addEventListener('cancel',()=>{prepared=null;});
@@ -240,7 +248,7 @@ if(!document.getElementById('choose-printer')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.8','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.9','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Format: '+(printer.capabilities?.format || printer.language),
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',
@@ -253,7 +261,7 @@ if(!document.getElementById('choose-printer')){
   if(busy||loading)return;busy=true;update();let report,error;
   try{report=await probePrinter(await navigator.usb.requestDevice({filters:[{classCode:7}]}));}
   catch(e){error=e;report=e.report;}
-  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.8',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
+  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.9',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
  });
  $('copy-diagnostics').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('usb-diagnostics').value);message('Connection details copied.');}catch{$('usb-diagnostics').focus();$('usb-diagnostics').select();message('Select and copy the details above.');}});
  $('usb-support').textContent=usbAvailable?'Open directly in Android Chrome, connect the powered-on printer and load A4 paper.':'USB is unavailable in this browser. Open this HTTPS site directly in Android Chrome.';

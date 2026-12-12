@@ -1,0 +1,17 @@
+# Building the browser inkjet driver
+
+The website ships a ready-to-run WebAssembly module. No compiler, desktop helper or external Android printing app is needed at print time.
+
+## Reproduce the build
+
+Use Python 3.12 and Zig 0.13.0. From the repository root run `python drivers/build.py` with Zig on PATH, or set the ZIG environment variable to its executable. The script verifies the source archive, extracts the driver inputs into a temporary folder, builds a WASI reactor and writes `docs/inkjet.wasm`. The build needs write access to Zig's cache. Run `npm test` using Node 22 or newer.
+
+The [unmodified Gutenprint 5.3.6 source snapshot](https://deb.debian.org/debian/pool/main/g/gutenprint/gutenprint_5.3.6-2026-02-01T02-18-9b0bdf87.orig.tar.xz) is included here with its COPYING, AUTHORS and per-file notices. The SHA-256 digest is fb462bffd3f90b44a409e3bf57c3faa5c8428b7676ee7b8420b6b56a89f91bf6.
+
+Paperlane's build changes of 12 December 2026 are implemented in build.py and render.c under GPL-2.0-only. The script selects static Canon, Epson ESC/P2 and color modules, generates build configuration and embeds selected printer XML, media and dither data. It redirects XML lookup and file loading to that read-only collection. The adapter uses the driver's A4 printable area, RGB rows and one complete independently framed job per sheet. Browser imports, memory limits and rendering are in docs/gutenprint.mjs. The worker receives pixels only and has no USB device.
+
+## Other formats
+
+The JavaScript encoders are in docs/deskjet.mjs and docs/escpr.mjs. Reference materials were the open [HPLIP 3.26.4 source package](https://deb.debian.org/debian/pool/main/h/hplip/) (hpcups Pcl3Gui2, Mode10, PrinterCommands and hpcups.drv.in) and [Epson ESC/P-R 1.8.10](https://deb.debian.org/debian/pool/main/e/epson-inkjet-printer-escpr/) (epson-escpr-api, filter and plain-paper PPDs). Driver credits and license notices are in docs/THIRD-PARTY.txt and docs/COPYING.txt.
+
+The Epson reference test uses the L3110 Series filter with a 2892 × 4125 RGB image, 360 dpi, COLOR A4 PLAIN_NORMAL None Auto 0 0 0 Printer. Input is two page-count bytes set to 1 followed by white pixels except for zero-based rows 10 (solid red) and 11 (byte index modulo 255). The reference runs with a zeroed clock. The test normalizes only the seven local-time bytes before hashing.

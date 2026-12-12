@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import {PROFILE} from './spl-test.mjs';
 import {printerInterfaces} from './usb.mjs';
+import {inkjetProfile} from './inkjet-models.mjs';
 
 export const samsung = {name: 'Samsung SCX-4650 4x21S', language: 'spl', color: false};
 const colorModels = [
@@ -39,8 +40,10 @@ export function identifyPrinter(device) {
   if (profile) return {name: profile.name, language: profile.language, color: true};
   if ([0x03f0,0x04a9,0x04b8].includes(device.vendorId) && homeInterface(device))
     return {name:device.productName || 'USB printer',language:'ipp',color:false};
+  const inkjet=inkjetProfile(device);
+  if(inkjet)return inkjet;
   if ([0x03f0,0x04a9,0x04b8].includes(device.vendorId))
-    throw Error('This model needs a separate driver. It has no IPP-over-USB interface. Tap “Check USB access only” for details.');
+    throw Error('No matching built-in driver and no IPP-over-USB interface. Tap “Check USB access only” for details.');
   throw Error('This USB printer model does not have a Paperlane driver yet.');
 }
 
@@ -49,8 +52,13 @@ export function printInterface(device, language) {
   if (model.language !== language) throw Error('The printer changed. Select it again and review the document.');
   if (language === 'ipp') throw Error('This printer requires IPP over USB.');
   if (model.language === 'spl') return {...PROFILE, protocol: 2};
-  const interfaces = printerInterfaces(device).filter(iface =>
-    [1, 2].includes(iface.protocol) && iface.output !== null);
+  const interfaces = printerInterfaces(device).filter(iface => {
+    if (![1, 2].includes(iface.protocol) || iface.output === null) return false;
+    if (!model.inkjet) return true;
+    const config = device.configurations.find(c => c.configurationValue === iface.configuration);
+    const entry = config?.interfaces.find(i => i.interfaceNumber === iface.interface);
+    return entry?.alternates.some(a => a.alternateSetting === iface.alternate && a.interfaceSubclass === 1);
+  });
   const target = interfaces.find(iface => iface.protocol === 2) || interfaces[0];
   if (!target) throw Error('This printer needs a USB printer-class interface with a bulk output endpoint.');
   return target;

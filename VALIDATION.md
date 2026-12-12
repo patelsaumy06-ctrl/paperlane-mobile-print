@@ -25,3 +25,6 @@ The three Brother profiles match the vendor and reported USB model, then use a s
 
 ## Home printer IPP over USB (v0.8)
 39 automated tests passed. Simulated HP, Canon and Epson devices exercised color capability negotiation and PDF, PWG Raster and JPEG transfers. Tests decode PWG rows, check page counts and RGB samples, exercise fragmented HTTP responses, and stop after partial rejection. A simulated screen flow covers selection, cancelling a test page, confirming a document, blocking an unsupported model and returning to Samsung. The JPEG transport test uses a stub encoder. No physical DeskJet, PIXMA or EcoTank output has been verified.
+
+## Non-IPP inkjet USB update (v0.9)
+62 tests passed. Tests include exact descriptor matching, IPP priority, USB endpoint and driver mismatch rejection, HP mode 10 decoding, a normalized Epson ESC/P-R reference digest, full framing from 11 Canon and 6 Epson Gutenprint profiles, collation, grayscale, worker loading and cancellation. USB devices and the browser surface were simulated. A separate worker run rendered a 1240 × 1754 RGBA A4 gradient through PCL3GUI (4,859,139 bytes), ESC/P-R (11,399,851 bytes), Canon G2000 (11,319,587 bytes) and Epson L130 (9,879,363 bytes). The browser module and local source are bundled. Physical Android inkjet access, margins, ink color and multi-sheet feeding still require hardware tests.

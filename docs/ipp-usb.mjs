@@ -1,5 +1,5 @@
 import {A4, attrsWanted, homeCapabilities, ippRequest, join, readIpp} from './ipp-codec.mjs';
-import {homeInterface} from './printer-models.mjs?v=8';
+import {homeInterface} from './printer-models.mjs?v=9';
 
 const encoder=new TextEncoder(), decoder=new TextDecoder('latin1');
 const RESPONSE_LIMIT=256*1024;

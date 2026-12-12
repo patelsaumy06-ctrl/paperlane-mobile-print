@@ -1,5 +1,5 @@
 # Mobile-only architecture
-Version 0.8.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
+Version 0.9.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
 
 ## Document pipeline
 File validation → local PDF.js or ImageBitmap rendering → preview and USB selection → page and copy validation → sequential rasterization → encoding for the selected printer → review → confirmed USB transfer.
@@ -8,15 +8,18 @@ For Samsung, each selected page renders on a 2432 x 3456 canvas with a 60-pixel 
 Preview uses the same fit/rotation/mode, at lower resolution; halftone/detail can differ. Pages are sorted and deduplicated; copies are collated. Up to 20 sheets and 32 MB encoded bytes are accepted. Each Samsung page retains the complete one-page job framing already proven by the hardware test. Multiple pages are concatenated as independent jobs over one connection; physical multi-page/copy behavior remains to be verified.
 
 ## Printer formats
-Color documents use a 1240 × 1754 pixel canvas with a 31-pixel margin. Classic profiles send a PDF with PJL framing or a PostScript job. IPP uses a plain PDF, PWG Raster resampled to the negotiated resolution or a JPEG for each sheet. Grayscale conversion runs locally.
+Color documents use a 1240 × 1754 pixel canvas with a 31-pixel margin. Classic laser and office profiles send a PDF with PJL framing or a PostScript job. IPP uses a plain PDF, PWG Raster resampled to the negotiated resolution or a JPEG for each sheet. Grayscale conversion runs locally.
 
 spl-test.mjs retains the hardware-tested fixed-page encoder: 600 dpi QPDL v3, 4864-pixel width, 128-row bands, byte-column transpose/invert, algorithm 0x11 run/literal compression, explicit little-endian fields, checksums and one-page end records. Document mode feeds this encoder arbitrary packed pixels. No Samsung binaries or firmware are included.
 
+## Non-IPP inkjets
+For a matched USB inkjet the app creates a module worker per page. HP mode 10 and Epson ESC/P-R are encoded in JavaScript. Canon BJ raster and Epson ESC/P2 use a local WebAssembly build of Gutenprint with a 96 MiB linear-memory ceiling and no filesystem. Only the matching format is emitted. The main thread verifies the profile, page count, total size and USB interface before transmitting. Cancellation during preparation terminates the worker. Completed standalone sheets are collated in memory.
+
 ## USB transport
-Samsung requires exact VID 04e8/PID 345b, configuration 1/interface 1/alternate 0/printer class 7/protocol 2/bulk OUT 2 are required. Select USB printer triggers Chrome’s chooser. Confirmation opens the selected device for printing. Transfers advance in 16 KiB chunks, counting only acknowledged bytes. Operations time out; cancellation and cleanup are bounded. Ambiguous results are never retried automatically or labelled Printed. No device reset, firmware update or persistent configuration writes occur.
+Samsung requires exact VID 04e8/PID 345b, configuration 1/interface 1/alternate 0/printer class 7/protocol 2/bulk OUT 2. Select USB printer triggers Chrome’s chooser. Confirmation opens the selected device for printing. Transfers advance in 16 KiB chunks, counting only acknowledged bytes. Operations time out; cancellation and cleanup are bounded. Ambiguous results are never retried automatically or labelled Printed. No device reset, firmware update or persistent configuration writes occur.
 For HP, Canon and Epson printers outside the fixed profiles, selection looks for class 7, subclass 1, protocol 4 with bulk IN and OUT. A temporary session sends only Get-Printer-Attributes over HTTP on that interface. Paperlane checks for color, Print-Job, compatible paper and PDF, sRGB PWG Raster or JPEG, then releases the interface. The renderer converts the document locally into the negotiated format. Confirmation uses a new session on the same device for Print-Job. Each response is read to the HTTP message boundary and matched by IPP request ID. JPEG uses one request per sheet.
 
 The entire job is prepared before opening the print session. No document data is sent by preview, preparation or access-only diagnostics. Canceling review discards prepared bytes. Stopping transmission cannot retract bytes already received.
 
 ## State and delivery
-Local File/object URLs and session activity are memory-only. Reports exclude filenames, content and serial numbers. System print delegates the selected file to a phone viewer/installed service and is independent of USB rendering settings. Versioned entry assets and ?v=8 avoid the stale HTML observed with v0.4.
+Local File/object URLs and session activity are memory-only. Reports exclude filenames, content and serial numbers. System print delegates the selected file to a phone viewer/installed service and is independent of USB rendering settings. Versioned entry assets and ?v=9 avoid the stale HTML observed with v0.4.

@@ -1,5 +1,5 @@
 # Paperlane mobile
-Version 0.8.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.9.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
@@ -13,7 +13,18 @@ Start with one page when validating a new document. Sent means USB acknowledged 
 ## Home printers (experimental)
 HP DeskJet, Canon PIXMA and Epson EcoTank are families with varying USB support. Use **Select USB printer** to query the device, then **Color** and **Print a test page**. Check the four labeled swatches on A4 before sending a longer job.
 
-Paperlane requires a bidirectional [IPP-over-USB](https://github.com/OpenPrinting/ipp-usb) interface, Print-Job and color support. It chooses printer-advertised PDF, sRGB PWG Raster at a supported resolution, or JPEG. JPEG uses one request per sheet. A printer requiring a vendor-specific driver without IPP over USB is unsupported, even if Wi-Fi printing works. No specific DeskJet, PIXMA or EcoTank model has been physically verified.
+If the device offers bidirectional [IPP over USB](https://github.com/OpenPrinting/ipp-usb), Paperlane checks Print-Job, color and document formats. Otherwise it looks for a built-in driver using the USB vendor and exact product name. The direct drivers require a printer-class interface with subclass 1, protocol 1 or 2 and a bulk output endpoint. Physical color output is unverified.
+
+| Non-IPP color driver | Examples of matching USB series |
+|---|---|
+| HP PCL3GUI, 300 dpi draft | DeskJet 1010, 1110, 1200, 1510, 2130, 2300, 3630 |
+| Canon BJ raster | PIXMA iP2700, iP2800, E400, E410, MG2400, MG2500, G1000, G2000, G3000, G4000, TS3100 |
+| Epson ESC/P2 | EcoTank L120, L130, L210, L310, L1300, L1800 |
+| Epson ESC/P-R, 360 dpi | EcoTank L3110, L3150, L3250, ET-2720, ET-2800, ET-2850 and others |
+
+See the [exact name mappings](docs/inkjet-models.mjs) for regional variants and [driver sources and build instructions](drivers/README.md). A family name alone cannot determine compatibility. If no driver matches, use Check USB access only to copy the descriptor and interface report.
+
+Each non-IPP inkjet sheet is encoded locally as an independent A4 job. Grayscale uses neutral RGB values and can consume color ink. The browser downloads the bundled 2.7 MB WebAssembly module on demand for Canon BJ and Epson ESC/P2. Keep Chrome open while pages are prepared.
 
 ## Existing USB profiles and document limits
 - Samsung USB 04e8:345b, SCX-4650 4x21S Series (the user's SCX-4021S family).
