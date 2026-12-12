@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {printInterface, identifyPrinter} from './printer-models.mjs?v=7';
+import {printInterface, identifyPrinter} from './printer-models.mjs?v=8';
 export function matchesPrinter(device){try { identifyPrinter(device); return true; } catch { return false; }}
 export async function sendTestJob(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,language='spl'}={}){
  const report={bytesSent:0,totalBytes:bytes?.length||0,transferComplete:false,cleanupWarning:null};

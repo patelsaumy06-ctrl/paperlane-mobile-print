@@ -22,3 +22,6 @@ The three Brother profiles match the vendor and reported USB model, then use a s
 
 ## HP, Canon and Epson USB profiles (v0.7)
 31 tests pass. Simulated printer descriptors and bulk endpoints exercised HP M553 PDF jobs and Canon LBP654Cdw/LBP664Cdw and Epson WF-C5790 PostScript jobs. The test suite checks color and grayscale data, copy order, refusal of similar unsupported model names, and the 32 MB limit. An independent Ghostscript interpreter rendered four collated A4 PostScript pages with correctly oriented red, green, blue, black and grayscale samples. The new models require on-device validation of Android USB access, the advertised model descriptor, firmware language selection, and physical output.
+
+## Home printer IPP over USB (v0.8)
+39 automated tests passed. Simulated HP, Canon and Epson devices exercised color capability negotiation and PDF, PWG Raster and JPEG transfers. Tests decode PWG rows, check page counts and RGB samples, exercise fragmented HTTP responses, and stop after partial rejection. A simulated screen flow covers selection, cancelling a test page, confirming a document, blocking an unsupported model and returning to Samsung. The JPEG transport test uses a stub encoder. No physical DeskJet, PIXMA or EcoTank output has been verified.

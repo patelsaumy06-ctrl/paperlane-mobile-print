@@ -1,6 +1,6 @@
 {
   "name": "paperlane",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "Mobile PDF and photo printing over USB for supported Samsung, Brother, HP, Canon and Epson printers",
@@ -10,8 +10,8 @@
   "scripts": {
     "start": "node scripts/preview.mjs",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check docs/app.js && node --check docs/usb.mjs && node --check docs/spl-test.mjs && node --check docs/usb-print.mjs && node --check scripts/preview.mjs && node --check docs/document-core.mjs && node --check docs/document-render.mjs",
-    "test:usb": "node --test tests/usb.test.mjs tests/usb-print.test.mjs tests/spl.test.mjs tests/document.test.mjs tests/color.test.mjs tests/multibrand.test.mjs"
+    "check": "node --check docs/app.js && node --check docs/usb.mjs && node --check docs/spl-test.mjs && node --check docs/usb-print.mjs && node --check scripts/preview.mjs && node --check docs/document-core.mjs && node --check docs/document-render.mjs && node --check docs/ipp-usb.mjs && node --check docs/ipp-codec.mjs && node --check docs/home-job.mjs && node --check docs/pwg-raster.mjs",
+    "test:usb": "node --test tests/usb.test.mjs tests/usb-print.test.mjs tests/spl.test.mjs tests/document.test.mjs tests/color.test.mjs tests/multibrand.test.mjs tests/home.test.mjs"
   },
   "license": "GPL-2.0-only"
 }

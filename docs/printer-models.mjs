@@ -17,6 +17,16 @@ export const chooserFilters = [
   {vendorId: PROFILE.vendorId, productId: PROFILE.productId},
   ...[...new Set([0x04f9, ...colorModels.map(model => model.vendorId)])].map(vendorId => ({vendorId, classCode: 7}))
 ];
+export function homeInterface(device) {
+  const configs=device.configuration?[device.configuration]:(device.configurations || []);
+  for(const config of configs)for(const iface of config.interfaces)for(const alt of iface.alternates){
+    if(alt.interfaceClass!==7||alt.interfaceSubclass!==1||alt.interfaceProtocol!==4)continue;
+    const bulk=alt.endpoints.filter(e=>e.type==='bulk');
+    const input=bulk.find(e=>e.direction==='in'),out=bulk.find(e=>e.direction==='out');
+    if(input&&out)return {config:config.configurationValue,iface:iface.interfaceNumber,alt:alt.alternateSetting,input:input.endpointNumber,out:out.endpointNumber};
+  }
+  return null;
+}
 
 export function identifyPrinter(device) {
   if (device.vendorId === PROFILE.vendorId && device.productId === PROFILE.productId) return samsung;
@@ -27,12 +37,17 @@ export function identifyPrinter(device) {
   const profile = colorModels.find(entry => entry.vendorId === device.vendorId &&
     entry.descriptor.test(device.productName?.trim()));
   if (profile) return {name: profile.name, language: profile.language, color: true};
+  if ([0x03f0,0x04a9,0x04b8].includes(device.vendorId) && homeInterface(device))
+    return {name:device.productName || 'USB printer',language:'ipp',color:false};
+  if ([0x03f0,0x04a9,0x04b8].includes(device.vendorId))
+    throw Error('This model needs a separate driver. It has no IPP-over-USB interface. Tap “Check USB access only” for details.');
   throw Error('This USB printer model does not have a Paperlane driver yet.');
 }
 
 export function printInterface(device, language) {
   const model = identifyPrinter(device);
   if (model.language !== language) throw Error('The printer changed. Select it again and review the document.');
+  if (language === 'ipp') throw Error('This printer requires IPP over USB.');
   if (model.language === 'spl') return {...PROFILE, protocol: 2};
   const interfaces = printerInterfaces(device).filter(iface =>
     [1, 2].includes(iface.protocol) && iface.output !== null);
