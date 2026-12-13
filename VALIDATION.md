@@ -34,3 +34,6 @@ The three Brother profiles match the vendor and reported USB model, then use a s
 
 ## Installable offline release (v0.12)
 Isolated Chrome reported no installability errors. With the local test server stopped and network disabled, a fresh page opened from the project root, showed the offline-ready state, navigated a three-page PDF, and generated Canon, HP, Epson and Samsung printer data. Android installation and physical printing offline require on-device verification.
+
+## Android share target (v0.13)
+Chrome installed the service worker under the project subpath and reported no installability errors. With the network disabled, multipart form navigations matching the share manifest opened a PDF, JPEG and PNG in preview. Page navigation worked. Multiple files and an invalid PDF produced errors. Reloading after receipt did not reopen the document. Tests also check simultaneous transfers, replay prevention, empty input and size limits. Android WebAPK registration, the WhatsApp and Gallery share menus, and physical offline USB printing require a phone test.

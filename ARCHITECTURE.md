@@ -1,5 +1,5 @@
 # Mobile-only architecture
-Version 0.12.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
+Version 0.13.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
 
 ## Document pipeline
 File validation → local PDF.js or ImageBitmap rendering → preview and USB selection → page and copy validation → sequential rasterization → encoding for the selected printer → review → confirmed USB transfer.
@@ -28,3 +28,6 @@ Local File/object URLs and session activity are memory-only. Reports exclude fil
 
 ## Offline releases
 A relative manifest and service worker support the project path on GitHub Pages. The service worker checks SHA-256 integrity for the full release including lazy PDF.js and printer assets. A new worker waits until existing sessions close before replacing their cache. The fetch handler maps versioned requests and the launch URL to known files only. It never stores document blobs, USB traffic or user activity.
+
+## Share target
+The installed manifest registers a multipart POST to the scoped receive route. The service worker intercepts the POST locally and redirects to the cached start page with a random single-use fragment. A message channel hands the file to the existing document validator and preview. Unclaimed files expire from worker memory after one minute. No incoming file is written to the offline cache or IndexedDB.

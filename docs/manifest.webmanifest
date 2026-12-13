@@ -6,6 +6,17 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "share_target": {
+    "action": "./receive",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [{
+        "name": "document",
+        "accept": ["application/pdf", "image/jpeg", "image/png", ".pdf", ".jpg", ".jpeg", ".png"]
+      }]
+    }
+  },
   "theme_color": "#3659ee",
   "background_color": "#f5f7fc",
   "icons": [
