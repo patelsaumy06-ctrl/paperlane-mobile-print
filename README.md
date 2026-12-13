@@ -1,5 +1,5 @@
 # Paperlane mobile
-Version 0.11.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.12.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
@@ -62,3 +62,8 @@ The mobile website is served from docs/ on the main branch.
 
 ## Licenses
 Paperlane's encoder and application code are GPL-2.0-only. PDF.js 6.5.438 is separately licensed under Apache-2.0, with bundled assets retaining their notices. See docs/COPYING.txt, docs/THIRD-PARTY.txt and docs/vendor/pdfjs/LICENSE. Help links to the complete mobile source bundle and credits.
+
+## Install on Android and print offline
+Open the site in Chrome while online and wait for **Ready offline**. Tap **Install app** or use Chrome’s **Add to Home screen** menu and choose **Install**. Open Paperlane from the home screen, select a local PDF or photo, then connect a compatible printer via USB OTG. Chrome still controls USB access. Saving about 11 MB of app files requires free storage. Clearing browser data or storage eviction may require another online setup.
+
+Run **npm run offline** after every change under docs/ and commit the generated docs/offline-assets.js alongside the updated app. Run **npm run check** before release.

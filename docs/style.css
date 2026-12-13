@@ -10,6 +10,16 @@ button,summary{cursor:pointer;touch-action:manipulation}
 button{display:flex;justify-content:center;align-items:center;gap:9px;background:white;border:0;font-size:15px;min-height:46px;font-weight:600;border-radius:12px;padding:8px 16px;transition:background .16s,border-color .16s}
 button:disabled{cursor:default;opacity:.53}
 :focus-visible{outline:3px solid #7596ff;outline-offset:3px}
+#install-app{margin-left:auto;margin-right:18px;color:var(--blue);background:var(--pale);min-height:40px;font-size:14px}
+#install-app svg{transform:rotate(180deg);width:17px}
+.offline-bar{display:flex;align-items:center;justify-content:flex-end;gap:10px;width:min(calc(100% - 64px),var(--width));margin:9px auto -17px;font-size:12px;color:var(--muted)}
+#offline-state:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#e39a25;margin-right:6px}
+#offline-state.ready:before{background:#16a47a}
+#retry-offline{min-height:32px;padding:2px 10px;color:var(--blue)}
+@media(max-width:740px){
+ #install-app{margin-right:0;padding:7px 11px;font-size:13px;gap:5px}
+ .offline-bar{width:calc(100% - 36px);margin:6px auto -9px}
+}
 h1:focus{outline:none}
 .app-header{background:white;border-bottom:1px solid var(--line)}
 .bar,main,.bottom-dock{width:min(calc(100% - 64px),var(--width));margin:auto}

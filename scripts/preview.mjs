@@ -1,8 +1,8 @@
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 const port=Number(process.env.PAPERLANE_PREVIEW_PORT||4322);
-const exact=['index.html','app.js','usb.mjs','usb-print.mjs','spl-test.mjs','printer-models.mjs','color-pdf.mjs','color-job.mjs','home-job.mjs','inkjet-models.mjs','inkjet-job.mjs','inkjet-worker.mjs','deskjet.mjs','escpr.mjs','gutenprint.mjs','inkjet.wasm','ipp-codec.mjs','ipp-usb.mjs','pwg-raster.mjs','document-core.mjs','document-render.mjs','style.css','icon.svg','printer.svg','COPYING.txt','THIRD-PARTY.txt','paperlane-starter.zip'];
-const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',svg:'image/svg+xml',zip:'application/zip',txt:'text/plain',wasm:'application/wasm',bcmap:'application/octet-stream',pfb:'application/octet-stream',ttf:'font/ttf'};
+const exact=['install.js','sw.js','offline-assets.js','manifest.webmanifest','app-192.png','app-512.png','maskable.png','index.html','app.js','usb.mjs','usb-print.mjs','spl-test.mjs','printer-models.mjs','color-pdf.mjs','color-job.mjs','home-job.mjs','inkjet-models.mjs','inkjet-job.mjs','inkjet-worker.mjs','deskjet.mjs','escpr.mjs','gutenprint.mjs','inkjet.wasm','ipp-codec.mjs','ipp-usb.mjs','pwg-raster.mjs','document-core.mjs','document-render.mjs','style.css','icon.svg','printer.svg','COPYING.txt','THIRD-PARTY.txt','paperlane-starter.zip'];
+const types={webmanifest:'application/manifest+json',png:'image/png',html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',svg:'image/svg+xml',zip:'application/zip',txt:'text/plain',wasm:'application/wasm',bcmap:'application/octet-stream',pfb:'application/octet-stream',ttf:'font/ttf'};
 http.createServer(async(req,res)=>{
  let name;try{name=decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1)||'index.html';}catch{res.writeHead(400);res.end();return;}
  if((!exact.includes(name)&&!/^vendor\/pdfjs\/[a-zA-Z0-9_./-]+$/.test(name))||name.split('/').some(p=>p==='..'||p==='.')){res.writeHead(404);res.end();return;}

@@ -31,3 +31,6 @@ The three Brother profiles match the vendor and reported USB model, then use a s
 
 ## Epson L3210, Canon G2010 and HP DeskJet 2331 (v0.10)
 66 automated tests passed. The new model checks cover exact descriptors, missing-name USB IDs, unsupported lookalikes, vendor mismatch and IPP priority. A separate worker run prepared a 1240 × 1754 color gradient for each model. Simulated composite devices accepted 11,399,851 bytes for L3210, 11,319,587 bytes for G2010 and 4,859,139 bytes for 2331. Each job went to the printer interface, leaving the simulated scanner interface untouched. The Epson 1.8.10 reference filter produced the same normalized test frame when given the L3210 series name and the existing 360 dpi settings. This comparison checks the encoder only. Physical USB delivery, paper alignment and color still require device testing.
+
+## Installable offline release (v0.12)
+Isolated Chrome reported no installability errors. With the local test server stopped and network disabled, a fresh page opened from the project root, showed the offline-ready state, navigated a three-page PDF, and generated Canon, HP, Epson and Samsung printer data. Android installation and physical printing offline require on-device verification.
