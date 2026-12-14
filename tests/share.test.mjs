@@ -47,10 +47,10 @@ test('concurrent offline shares are separate and can only be claimed once',async
   assert.equal(await (await take(a)).file.text(),'%PDF-1.4');
   assert.equal((await take(a)).error,'expired');
 });
-test('empty, oversized and multiple shares return an error without a file',async()=>{
+test('empty, oversized and excessive shares return an error without a file',async()=>{
   const f=new File(['x'],'x.png');
-  for(const [files,headers,code] of [[[],{},'missing'],[[f,f],{},'count'],
-     [[new File([],'empty.pdf')],{},'size'],[[f],{'Content-Length':'23000000'},'size']]){
+  for(const [files,headers,code] of [[[],{},'missing'],[Array(21).fill(f),{},'count'],
+     [[new File([],'empty.pdf')],{},'size'],[[f],{'Content-Length':'53000000'},'size']]){
     const result=await take(await send(files,headers));
     assert.equal(result.error,code);
     assert.equal(result.file,undefined);
@@ -62,4 +62,13 @@ test('a shared JPEG retains its filename, type and bytes',async()=>{
   assert.equal(file.name,photo.name);
   assert.equal(file.type,photo.type);
   assert.deepEqual(await file.arrayBuffer(),await photo.arrayBuffer());
+});
+
+test('mixed share keeps every attachment in order and is consumed once',async()=>{
+ const pdf=new File(['%PDF-1.4'],'a.pdf',{type:'application/pdf'});
+ const jpg=new File(['photo'],'b.jpg',{type:'image/jpeg'});
+ const id=await send([pdf,jpg,pdf]);
+ const {files}=await take(id);
+ assert.deepEqual(Array.from(files,f=>f.name),['a.pdf','b.jpg','a.pdf']);
+ assert.equal((await take(id)).error,'expired');
 });

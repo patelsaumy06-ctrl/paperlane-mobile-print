@@ -1,5 +1,5 @@
 # Paperlane mobile
-Version 0.14.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.15.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
@@ -39,7 +39,7 @@ Each non-IPP inkjet sheet is encoded locally as an independent A4 job. Grayscale
 - Canon Color imageCLASS LBP654Cdw and LBP664Cdw use PostScript 3. [LBP654Cdw specifications](https://www.usa.canon.com/support/p/color-imageclass-lbp654cdw) · [LBP664Cdw specifications](https://downloads.canon.com/nw/printer/products/printers-and-multifunction/imageclass-series/color-imageclass-lbp664cdw/setup-sheets/ic_lbp664cdw_SpecSheet_Final.pdf)
 - Epson WorkForce Pro WF-C5790 uses PostScript 3 emulation. [Epson specifications](https://epson.com/p/C11CG02201)
 - Connect to the printer’s USB device port. The fixed color profiles match the USB vendor and model name and require a classic printer interface (protocol 1 or 2) with bulk OUT. Use automatic language selection or the matching printer language if the printer offers that setting. Physical verification on these models is pending.
-- One PDF, JPG or PNG, up to 20 MB. Export Word to PDF first; export HEIC to JPG/PNG.
+- Up to 20 PDFs, JPGs or PNGs, 20 MB each and 50 MB total. Export Word to PDF first; export HEIC to JPG/PNG.
 - PDF page selection, 1-3 collated copies, up to 20 sheets including copies.
 - Portrait A4, whole-page fit with margins, one-sided.
 - Samsung uses 300 dpi document rendering, doubled into the proven 600 dpi printer raster. Text threshold or photo halftoning; rotation in 90-degree steps.
@@ -69,4 +69,6 @@ Open the site in Chrome while online and wait for **Ready offline**. Tap **Insta
 Run **npm run offline** after every change under docs/ and commit the generated docs/offline-assets.js alongside the updated app. Run **npm run check** before release.
 
 ## Android sharing
-After installation, share one downloaded PDF, JPEG or PNG up to 20 MB from WhatsApp, Gallery or Files using the Android Share menu. Pick Paperlane and check the preview before selecting a USB printer. Sharing alone never prints. If an older installation lacks the share target, close all Paperlane windows, reopen online to update and reinstall if necessary.
+After installation, share up to 20 downloaded PDFs, JPEGs and PNGs (20 MB each, 50 MB total) from WhatsApp, Gallery or Files using the Android Share menu. Pick Paperlane and check the preview before selecting a USB printer. Sharing alone never prints. If an older installation lacks the share target, close all Paperlane windows, reopen online to update and reinstall if necessary.
+
+For USB printing, select multiple files in Files or Gallery and share to Paperlane, or use Choose files. Check the order in the preview dropdown. Pages run continuously across files, one sheet per photo. Each job allows up to 20 sheets including copies and 32 MB of encoded print data. For larger jobs choose smaller page ranges. System printing handles a single file.

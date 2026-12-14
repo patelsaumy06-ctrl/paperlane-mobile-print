@@ -1,5 +1,5 @@
 # Mobile-only architecture
-Version 0.14.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
+Version 0.15.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
 
 ## Document pipeline
 File validation → local PDF.js or ImageBitmap rendering → preview and USB selection → page and copy validation → sequential rasterization → encoding for the selected printer → review → confirmed USB transfer.
@@ -30,4 +30,4 @@ Local File/object URLs and session activity are memory-only. Reports exclude fil
 A relative manifest and service worker support the project path on GitHub Pages. The service worker checks SHA-256 integrity for the full release including lazy PDF.js and printer assets. A new worker waits until existing sessions close before replacing their cache. The fetch handler maps versioned requests and the launch URL to known files only. It never stores document blobs, USB traffic or user activity.
 
 ## Share target
-The installed PWA receives one PDF, JPEG or PNG via a multipart POST to the scoped receive route. The worker copies the bytes into a short-lived IndexedDB entry before redirecting with a random URL fragment. The preview claims and deletes the entry in one transaction. Entries expire after ten minutes and are pruned on the next launch or share. Restricted-storage fallback retains the file in worker memory for up to one minute. Startup, fragment changes and page restoration all use the same claim path and manual validation. The web manifest is refreshed from the network when available, with an offline fallback.
+The installed PWA receives an ordered list of PDFs, JPEGs and PNGs via a multipart POST to the scoped receive route. The worker copies the bytes into a short-lived IndexedDB entry before redirecting with a random URL fragment. The preview claims and deletes the entry in one transaction. Entries expire after ten minutes and are pruned on the next launch or share. Restricted-storage fallback retains the selection in worker memory for up to one minute. Startup, fragment changes and page restoration all use the same claim path and manual validation. The web manifest is refreshed from the network when available, with an offline fallback.

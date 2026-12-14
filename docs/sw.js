@@ -65,18 +65,20 @@ function inbox(id,payload){
 }
 
 async function readShare(request){
-  const limit=20*1024*1024;
+  const limit=50*1024*1024;
   if(Number(request.headers.get('content-length'))>limit+65536)return {error:'size'};
   try{
     const files=(await request.formData()).getAll('document').filter(value=>value instanceof File);
     if(!files.length)return {error:'missing'};
-    if(files.length!==1)return {error:'count'};
-    const file=files[0];
-    if(!file.size||file.size>limit)return {error:'size'};
-    // Detach from any temporary Android provider grant before navigation.
-    const bytes=await file.arrayBuffer();
-    if(bytes.byteLength!==file.size)return {error:'read'};
-    return {file:new File([bytes],file.name||'Shared document',{type:file.type})};
+    if(files.length>20)return {error:'count'};
+    if(files.some(f=>!f.size||f.size>20*1024*1024)||files.reduce((sum,f)=>sum+f.size,0)>limit)return {error:'size'};
+    const copies=[];
+    for(const file of files){
+      const bytes=await file.arrayBuffer();
+      if(bytes.byteLength!==file.size)return {error:'read'};
+      copies.push(new File([bytes],file.name||'Shared document',{type:file.type}));
+    }
+    return copies.length===1?{file:copies[0]}:{files:copies};
   }catch{return {error:'read'};}
 }
 

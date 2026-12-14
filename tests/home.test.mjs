@@ -226,6 +226,16 @@ test('print screen checks the selected device, waits for confirmation and clears
   assert.equal(d.requests.length,2);
   assert.ok(d.requests[1].includes('/DeviceRGB'));
   assert.ok(!d.requests[1].includes('private.jpg'));
+  byId('file').listeners.change({target:{files:[file,file]}});
+  await waitFor(()=>byId('file-name').textContent==='2 files'&&!byId('main-action').disabled);
+  assert.equal(byId('phone-mode').disabled,true);
+  byId('main-action').click();
+  await waitFor(()=>byId('test-dialog').open);
+  assert.match(byId('review-summary').textContent,/2 files .*pages 1, 2/);
+  assert.equal(d.requests.length,2);
+  await byId('confirm-test').click();
+  assert.equal(d.requests.length,3);
+  assert.ok(d.requests[2].includes('/Count 2'));
   await byId('remove-file').click();
   selected={vendorId:0x04b8,productName:'Legacy inkjet',configurations:[]};
   await byId('choose-printer').click();

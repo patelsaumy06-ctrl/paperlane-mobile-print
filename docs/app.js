@@ -8,16 +8,16 @@ import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
 import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
 import {sendTestJob} from './usb-print.mjs?v=10';
 import {jobPlan,assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
-import {openDocument} from './document-render.mjs?v=14';
+import {openBatch} from './batch.mjs';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='14'){fresh.searchParams.set('v','14');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='15'){fresh.searchParams.set('v','15');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
  const usbAvailable=window.isSecureContext&&typeof navigator.usb?.requestDevice==='function';
  let selected=null,source=null,objectUrl=null,mode='usb',busy=false,loading=false,previewPage=1;
- let selectionVersion=0,previewVersion=0,controller=null,previewController=null,prepared=null;
+ let previewVersion=0,controller=null,previewController=null,prepared=null;
  const unselected = {name:'No printer selected',status:'Connect your printer with a USB cable.'};
  let printer = unselected;
  let usbDevice = null;
@@ -39,6 +39,12 @@ if(!document.getElementById('choose-printer')){
  function settings(){return {rotation:Number($('rotation').value),quality:$('quality').value};}
  function update(){
   if(queuedShare&&!busy&&!loading&&!receiving&&!$('test-dialog').open)queueMicrotask(openQueuedShare);
+  const batch=source?.items.length>1;
+  $('batch-list').hidden=!batch;
+  $('batch-file').disabled=busy||loading;
+  if(batch)$('batch-file').value=String(source.at(previewPage).first);
+  $('open-file').hidden=!!batch;
+  $('remove-file').setAttribute('aria-label',batch?'Remove all files':'Remove document');
   $('choose-printer').disabled = busy || loading || !usbAvailable;
   $('output-color').disabled = busy || loading;
   $('printer-name').textContent = printer.name;
@@ -49,19 +55,19 @@ if(!document.getElementById('choose-printer')){
   $('color-setting').hidden = !printer.color;
   $('mono-options').hidden = !usbDevice || printer.color;
   $('drop-zone').hidden=!!selected;$('file-card').hidden=!selected;$('document-settings').hidden=!source;
-  $('document-badge').textContent=loading?'OPENING':source?source.count+' PAGE'+(source.count===1?'':'S'):'ONE FILE';
+  $('document-badge').textContent=loading?'OPENING':source?source.count+' PAGE'+(source.count===1?'':'S'):'UP TO 20 FILES';
   $('phone-options').hidden=mode!=='phone';$('usb-options').hidden=mode!=='usb';
-  for(const route of ['phone','usb']){$(route+'-mode').classList.toggle('active',mode===route);$(route+'-mode').setAttribute('aria-pressed',mode===route);$(route+'-mode').disabled=busy||loading;}
+  for(const route of ['phone','usb']){$(route+'-mode').classList.toggle('active',mode===route);$(route+'-mode').setAttribute('aria-pressed',mode===route);$(route+'-mode').disabled=busy||loading||(route==='phone'&&batch);}
   for(const id of ['choose-files','choose-photos','choose-camera','remove-file','page-range','copies','rotation','quality'])$(id).disabled=busy||loading;
   $('preview-prev').disabled=busy||loading||previewPage<=1;$('preview-next').disabled=busy||loading||previewPage>=(source?.count||1);
   $('preview-position').textContent=source?'Page '+previewPage+' of '+source.count:'Opening…';
   $('device-print').disabled=!selected||busy||loading;
-  let canShare=false;try{canShare=!!selected&&!!navigator.canShare?.({files:[selected]});}catch{}
+  let canShare=false;try{canShare=!batch&&!!selected&&!!navigator.canShare?.({files:[selected]});}catch{}
   $('share-file').hidden=!canShare;$('share-file').disabled=busy||loading;
   $('connect-usb').disabled=busy||loading||!usbAvailable;$('print-test').disabled=busy||loading||!usbAvailable||!usbDevice;
   $('main-action').disabled=busy||loading||!!(source&&mode==='usb'&&!usbAvailable);
-  $('main-action-label').textContent=busy?'Working…':loading?'Opening document…':!source?'Choose a document':mode==='usb'&&!usbAvailable?'Open in Android Chrome':mode==='phone'?'Open document to print':!usbDevice?'Select USB printer':'Review & print';
-  $('action-hint').textContent=busy?'Keep this page open':!source?'Choose a document to get started':mode==='phone'?selected.name:!usbDevice?'Select a printer to continue':'A4 · '+outputLabel()+' · '+printer.name;
+  $('main-action-label').textContent=busy?'Working…':loading?'Opening document…':!source?'Choose files':mode==='usb'&&!usbAvailable?'Open in Android Chrome':mode==='phone'?'Open document to print':!usbDevice?'Select USB printer':'Review & print';
+  $('action-hint').textContent=busy?'Keep this page open':!source?'Choose files to get started':mode==='phone'?selected.name:!usbDevice?'Select a printer to continue':'A4 · '+outputLabel()+' · '+printer.name;
   $('action-type').textContent=mode==='usb'?'USB printing':'System printing';
   $('privacy-copy').textContent=mode==='usb'?'Files are processed locally on your device.':'Your file stays here until you open or share it.';
   if(source){try{const plan=jobPlan($('page-range').value,source.count,$('copies').value);$('plan-summary').textContent=plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+' · fit whole page · one-sided';}catch(e){$('plan-summary').textContent=e.message;}}
@@ -77,39 +83,53 @@ if(!document.getElementById('choose-printer')){
   $('usb-result').scrollIntoView({block:'center',behavior:'instant'});
  }
  async function clearFile(){
-  selectionVersion++;previewVersion++;previewController?.abort();prepared=null;
+  previewVersion++;previewController?.abort();prepared=null;
   const old=source;source=null;selected=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;
+  $('batch-file').replaceChildren();$('open-file').removeAttribute?.('href');
   $('preview').replaceChildren();update();await old?.close();
  }
- async function chooseFile(file){
-  if(!file||busy||loading)return;
-  if(!file.size||file.size>20*1024*1024)return message('Choose a nonempty PDF, JPG or PNG up to 20 MB.',true);
-  const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
-  const pdf=new TextDecoder().decode(bytes).startsWith('%PDF-'),png=[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v),jpg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
-  if(!pdf&&!png&&!jpg)return message('Choose PDF, JPG or PNG. Export Word to PDF or HEIC to JPG first.',true);
-  await clearFile();const version=selectionVersion;loading=true;message('Opening on your phone…');update();
-  let opened;
+ async function chooseFiles(files){
+  if(!files.length||busy||loading)return;
+  loading=true;message('Opening on your phone…');update();
   try{
-   selected=new File([file],file.name,{type:pdf?'application/pdf':png?'image/png':'image/jpeg'});
-   objectUrl=URL.createObjectURL(selected);$('open-file').href=objectUrl;$('file-name').textContent=selected.name;
-   $('file-kind').textContent=pdf?'PDF':png?'PNG':'JPG';$('file-size').textContent=Math.ceil(file.size/1024)+' KB · stored on this phone';
-   update();opened=await openDocument(selected);if(version!==selectionVersion){await opened.close();return;}
-   source=opened;previewPage=1;$('page-range').value=source.count>20?'1-20':'all';$('copies').value='1';$('rotation').value='0';$('quality').value=pdf?'text':'photo';message('');
-  }catch(e){if(opened)await opened.close();source=null;selected=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;message(e.message||'Could not open this file.',true);}
+   await clearFile();
+   source=await openBatch(files);
+   const batch=source.items.length>1;
+   selected=source.items[0].file;
+   if(batch){
+    mode='usb';
+    $('batch-file').replaceChildren(...source.items.map(({file,first,last},index)=>{
+     const option=document.createElement('option');
+     option.value=String(first);
+     option.textContent=(index+1)+'. '+(first===last?'Page '+first:'Pages '+first+'-'+last)+' · '+file.name;
+     return option;
+    }));
+   }else{
+    objectUrl=URL.createObjectURL(selected);$('open-file').href=objectUrl;
+   }
+   $('file-name').textContent=batch?files.length+' files':selected.name;
+   $('file-kind').textContent=batch?'USB':selected.type==='application/pdf'?'PDF':selected.type==='image/png'?'PNG':'JPG';
+   $('file-size').textContent=Math.ceil(source.size/1024)+' KB · '+(batch?'Print together via USB':'stored on this phone');
+   previewPage=1;$('page-range').value=!batch&&source.count>20?'1-20':'all';
+   $('copies').value='1';$('rotation').value='0';
+   $('quality').value=source.items.every(item=>item.file.type==='application/pdf')?'text':'photo';
+   message(batch&&source.count>20?'This batch has '+source.count+' pages. Select up to 20 sheets per job.':'');
+  }catch(e){await clearFile();message(e.message||'Could not open these files.',true);}
   finally{loading=false;update();}
   if(source)await preview();
  }
+ $('batch-file').addEventListener('change',()=>{previewPage=Number($('batch-file').value);preview();});
  for(const [button,input] of [['choose-files','file'],['choose-photos','photo-file'],['choose-camera','camera-file']]){
   $(button).addEventListener('click',()=>$(input).click());
-  $(input).addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';chooseFile(file).catch(e=>message(e.message,true));});
+  $(input).addEventListener('change',e=>{const files=Array.from(e.target.files);e.target.value='';chooseFiles(files).catch(e=>message(e.message,true));});
  }
  $('drop-zone').addEventListener('dragover',e=>e.preventDefault());
- $('drop-zone').addEventListener('drop',e=>{e.preventDefault();chooseFile(e.dataTransfer.files[0]).catch(e=>message(e.message,true));});
+ $('drop-zone').addEventListener('drop',e=>{e.preventDefault();chooseFiles(Array.from(e.dataTransfer.files)).catch(e=>message(e.message,true));});
  $('remove-file').addEventListener('click',()=>{if(!busy&&!loading)clearFile().then(()=>message(''));});
  async function preview(){
   if(!source)return;const version=++previewVersion;previewController?.abort();const local=new AbortController();previewController=local;
   const canvas=document.createElement('canvas');canvas.width=608;canvas.height=864;canvas.setAttribute('aria-label','A4 '+outputLabel()+' print layout, page '+previewPage);
-  $('preview-note').textContent='Preparing preview…';update();
+  $('preview').replaceChildren();$('preview-note').textContent='Preparing preview…';update();
   try{
    const opts=settings();await source.paint(previewPage,canvas,{...opts,signal:local.signal,margin:15});
    if (usbDevice && (!printer.color || $('output-color').value === 'gray')) {
@@ -192,9 +212,9 @@ if(!document.getElementById('choose-printer')){
     parts.push(bytes);
    }
    const bytes=printer.color ? colorJob(parts,plan.copies) : assembleJob(parts,plan.copies);
-   prepared={bytes,plan,name:selected.name,type:'document'};
+   prepared={bytes,plan,name:$('file-name').textContent,type:'document'};
    $('test-title').textContent='Print '+plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+'?';
-   $('review-summary').textContent=selected.name+' · pages '+plan.pages.join(', ')+' · '+plan.copies+' cop'+(plan.copies===1?'y':'ies');
+   $('review-summary').textContent=prepared.name+' · pages '+plan.pages.join(', ')+' · '+plan.copies+' cop'+(plan.copies===1?'y':'ies');
    $('review-description').textContent=outputLabel()+' · fit whole page · one-sided · '+(opts.rotation?'rotated '+opts.rotation+'°':'no extra rotation')+'. Printer: '+printer.name+'.'+(printer.inkjet?' Experimental driver. Try a single test page first.':'');
    $('confirm-test').textContent='Print '+plan.sheets+' sheet'+(plan.sheets===1?'':'s');message('');$('test-dialog').showModal();
   }catch(e){prepared=null;message(e.name==='AbortError'?'Preparation stopped. Nothing was sent.':e.message,true);}
@@ -254,7 +274,7 @@ if(!document.getElementById('choose-printer')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.14','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.15','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Format: '+(printer.capabilities?.format || printer.language),
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',
@@ -291,11 +311,11 @@ if(!document.getElementById('choose-printer')){
  route();update();renderHistory();
  async function receiveDocument(id){
   const errors={
-   count:'Share one PDF, JPG or PNG at a time.',
-   missing:'No attachment arrived. Download the file first, then use Choose a file.',
-   size:'Share a nonempty file up to 20 MB.',
-   read:'Could not read the file. Save it on your phone and choose it here.',
-   expired:'This share expired. Share the file again or choose it here.'
+   count:'Share up to 20 files at once.',
+   missing:'No attachment arrived. Download the file first, then use Choose files.',
+   size:'Share nonempty files up to 20 MB each and 50 MB total.',
+   read:'Could not read the file. Save it on your phone and select it here.',
+   expired:'This share expired. Share the file again or select it here.'
   };
   loading=true;update();
   const channel=new MessageChannel();
@@ -311,10 +331,10 @@ if(!document.getElementById('choose-printer')){
     else if(sw)sw.ready.then(reg=>request(reg.active)).catch(reject);
     else reject(Error(errors.expired));
    });
-   if(!result.file)throw Error(errors[result.error]||errors.read);
-   if(source)await clearFile();
+   if(!result.files&&!result.file)throw Error(errors[result.error]||errors.read);
+
    loading=false;
-   await chooseFile(result.file);
+   await chooseFiles(result.files||[result.file]);
   }catch(e){message(Object.values(errors).includes(e.message)?e.message:errors.read,true);}
   finally{
    clearTimeout(timer);channel.port1.close();receiving=false;loading=false;update();
