@@ -26,33 +26,78 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
   await self.clients.claim();
 })()));
 
-// Android Web Share Target. Keep each file in memory until the redirected
-// page claims it once. The random fragment stays out of HTTP requests.
+// Android Web Share Target. Only the random claim token travels in the fragment.
 const receive=new URL('receive',scope).href;
 const pending=new Map();
+const lifetime=10*60*1000;
+
+// Commit before redirect. A read and delete in one transaction means that a
+// second window, reload or resumed activity cannot take the same file twice.
+function inbox(id,payload){
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open(prefix+'inbox',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('files').createIndex('expiry','expires');
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const db=open.result;
+      const tx=db.transaction('files','readwrite');
+      const store=tx.objectStore('files');
+      const now=Date.now();
+      let result;
+      tx.oncomplete=()=>resolve(result);
+      tx.onabort=()=>reject(tx.error);
+      db.close();
+      const expired=store.index('expiry').openKeyCursor(IDBKeyRange.upperBound(now));
+      expired.onsuccess=()=>{
+        const cursor=expired.result;
+        if(cursor){store.delete(cursor.primaryKey);cursor.continue();}
+      };
+      if(payload)store.put({payload,expires:now+lifetime},id);
+      else if(id){
+        const read=store.get(id);
+        read.onsuccess=()=>{
+          if(read.result?.expires>now)result=read.result.payload;
+          store.delete(id);
+        };
+      }
+    };
+  });
+}
+
 async function readShare(request){
   const limit=20*1024*1024;
   if(Number(request.headers.get('content-length'))>limit+65536)return {error:'size'};
   try{
-    const files=(await request.formData()).getAll('document');
-    if(files.length!==1||!(files[0] instanceof File))return {error:'count'};
+    const files=(await request.formData()).getAll('document').filter(value=>value instanceof File);
+    if(!files.length)return {error:'missing'};
+    if(files.length!==1)return {error:'count'};
     const file=files[0];
     if(!file.size||file.size>limit)return {error:'size'};
-    return {file};
+    // Detach from any temporary Android provider grant before navigation.
+    const bytes=await file.arrayBuffer();
+    if(bytes.byteLength!==file.size)return {error:'read'};
+    return {file:new File([bytes],file.name||'Shared document',{type:file.type})};
   }catch{return {error:'read'};}
 }
 
 self.addEventListener('fetch',event=>{
   const request=event.request;
-  if(request.method==='POST' && request.url===receive){
+  if(request.method==='POST' && request.url.split('?')[0]===receive){
     const id=crypto.randomUUID();
-    const payload=readShare(request);
-    event.waitUntil(new Promise(resolve=>{
-      const finish=()=>{clearTimeout(timer);pending.delete(id);resolve();};
-      const timer=setTimeout(finish,60000);
-      pending.set(id,{payload,finish});
-    }));
-    event.respondWith(payload.then(()=>Response.redirect(scope+'#share='+id,303)));
+    let claimed;
+    const saved=readShare(request).then(async data=>{
+      try{await inbox(id,data);}
+      catch{
+        // Restricted storage: keep this worker alive for the immediate handoff.
+        claimed=new Promise(resolve=>{
+          const finish=()=>{clearTimeout(timer);pending.delete(id);resolve();};
+          const timer=setTimeout(finish,60000);
+          pending.set(id,{data,finish});
+        });
+      }
+    });
+    event.waitUntil(saved.then(()=>claimed));
+    event.respondWith(saved.then(()=>Response.redirect(scope+'#share='+id,303)));
     return;
   }
   if(request.method!=='GET'||!request.url.startsWith(scope))return;
@@ -63,6 +108,14 @@ self.addEventListener('fetch',event=>{
   if(!urls.has(key))return;
   event.respondWith((async()=>{
     const cache=await caches.open(cacheName);
+    if(key===scope+'manifest.webmanifest'){
+      // Installed WebAPKs need to see registration changes even when the
+      // previous worker still controls another open window.
+      try{
+        const manifest=await fetch(key,{cache:'no-cache'});
+        if(manifest.ok)return manifest;
+      }catch{/* Offline launch uses the verified release. */}
+    }
     const hit=await cache.match(key);
     if(hit)return hit;
     const fresh=await fetch(key,{integrity:assets[urls.get(key)]});
@@ -73,13 +126,17 @@ self.addEventListener('fetch',event=>{
 
 self.addEventListener('message',event=>{
   if(event.data?.type==='receive-document' && event.source?.url?.startsWith(scope) && event.ports[0]){
+    if(!/^[a-f0-9-]{36}$/.test(event.data.id)){event.ports[0].postMessage({error:'expired'});return;}
     const item=pending.get(event.data.id);
-    if(!item){event.ports[0].postMessage({error:'expired'});return;}
-    item.finish();
-    event.waitUntil(item.payload.then(data=>event.ports[0].postMessage(data)));
+    if(item){event.ports[0].postMessage(item.data);item.finish();return;}
+    event.waitUntil(inbox(event.data.id).then(
+      data=>event.ports[0].postMessage(data||{error:'expired'}),
+      ()=>event.ports[0].postMessage({error:'expired'})
+    ));
     return;
   }
   if(event.data!=='offline-check')return;
+  event.waitUntil(inbox().catch(()=>{}));
   event.waitUntil((async()=>{
     const cache=await caches.open(cacheName);
     const saved=new Set((await cache.keys()).map(request=>request.url));

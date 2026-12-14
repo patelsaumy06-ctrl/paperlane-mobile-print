@@ -1,5 +1,5 @@
 # Paperlane mobile
-Version 0.13.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.14.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
@@ -50,7 +50,7 @@ Each non-IPP inkjet sheet is encoded locally as an independent A4 job. Grayscale
 The user's photo on 8 December 2026 confirms the built-in test page printed legibly, with its line pattern intact. On 11 December 2026 the owner confirmed successful black-and-white printing of a real document from Android Chrome over USB. Other printers, duplex, automatic scanning/cropping and live paper/toner status are not supported.
 
 ## Privacy and browser requirements
-Documents, previews and activity stay in browser memory; they are not uploaded to a document server. Bundled PDF.js runs locally. Selecting an IPP printer sends a capabilities query over USB. Document data is sent only after review and confirmation. Reports omit filenames, document contents and serial numbers. Activity resets on reload.
+Shared files use temporary browser storage until claimed. Manual imports, previews and activity stay in memory; they are not uploaded to a document server. Bundled PDF.js runs locally. Selecting an IPP printer sends a capabilities query over USB. Document data is sent only after review and confirmation. Reports omit filenames, document contents and serial numbers. Activity resets on reload.
 WebUSB requires HTTPS, a user gesture, permission, Android Chrome support and USB host/OTG. iPhone Safari does not support this USB path. The app does not revoke Chrome's saved device permission when a connection closes.
 
 ## Development

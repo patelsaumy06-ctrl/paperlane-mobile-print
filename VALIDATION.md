@@ -37,3 +37,16 @@ Isolated Chrome reported no installability errors. With the local test server st
 
 ## Android share target (v0.13)
 Chrome installed the service worker under the project subpath and reported no installability errors. With the network disabled, multipart form navigations matching the share manifest opened a PDF, JPEG and PNG in preview. Page navigation worked. Multiple files and an invalid PDF produced errors. Reloading after receipt did not reopen the document. Tests also check simultaneous transfers, replay prevention, empty input and size limits. Android WebAPK registration, the WhatsApp and Gallery share menus, and physical offline USB printing require a phone test.
+
+## Incoming files in v0.14
+
+Desktop Chrome offline simulation passed with multipart share requests. Close the page
+and stop the worker after staging a PDF, then open the redirect and verify preview.
+With that PDF open, share a JPEG into the same window. Check manual PDF and JPEG
+selection, invalid input, replay of a consumed ID, and absence of automatic printing.
+
+Physical Android checks pending. Install from Chrome and wait for Ready offline.
+With Paperlane closed and again while open, share one PDF from Files, a JPEG from
+Gallery or Photos, and a downloaded attachment from WhatsApp, Gmail or Drive.
+Verify Paperlane appears, the correct file previews once after rotation and resume,
+and printing requires confirmation. Repeat offline and check Choose a file.

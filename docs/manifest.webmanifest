@@ -13,7 +13,7 @@
     "params": {
       "files": [{
         "name": "document",
-        "accept": ["application/pdf", "image/jpeg", "image/png", ".pdf", ".jpg", ".jpeg", ".png"]
+        "accept": ["application/pdf", "image/jpeg", "image/jpg", "image/png", ".pdf", ".jpg", ".jpeg", ".png"]
       }]
     }
   },

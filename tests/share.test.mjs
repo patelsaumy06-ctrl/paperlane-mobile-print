@@ -8,7 +8,7 @@ const target=JSON.parse(read('manifest.webmanifest')).share_target;
 const scope='https://example.test/paperlane-mobile-print/';
 const listeners={};
 const self={registration:{scope},addEventListener(type,fn){listeners[type]=fn;}};
-// No network or storage APIs in this context. The handoff must work without both.
+// Exercise the storage-restricted fallback without network or IndexedDB.
 runInNewContext(read('sw.js'),{self,URL,Response,File,crypto,version:'test',assets:{},
   importScripts(){},setTimeout(fn,delay){return setTimeout(fn,delay).unref();},clearTimeout});
 async function send(files,headers={}){
@@ -49,10 +49,17 @@ test('concurrent offline shares are separate and can only be claimed once',async
 });
 test('empty, oversized and multiple shares return an error without a file',async()=>{
   const f=new File(['x'],'x.png');
-  for(const [files,headers,code] of [[[],{},'count'],[[f,f],{},'count'],
+  for(const [files,headers,code] of [[[],{},'missing'],[[f,f],{},'count'],
      [[new File([],'empty.pdf')],{},'size'],[[f],{'Content-Length':'23000000'},'size']]){
     const result=await take(await send(files,headers));
     assert.equal(result.error,code);
     assert.equal(result.file,undefined);
   }
+});
+test('a shared JPEG retains its filename, type and bytes',async()=>{
+  const photo=new File([Uint8Array.of(255,216,255,217)],'phone.jpeg',{type:'image/jpeg'});
+  const {file}=await take(await send([photo]));
+  assert.equal(file.name,photo.name);
+  assert.equal(file.type,photo.type);
+  assert.deepEqual(await file.arrayBuffer(),await photo.arrayBuffer());
 });

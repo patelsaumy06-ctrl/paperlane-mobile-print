@@ -10,7 +10,7 @@ export async function openDocument(file){
   const loading=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,stopAtErrors:true,
     cMapUrl:folder+'cmaps/',cMapPacked:true,standardFontDataUrl:folder+'standard_fonts/',wasmUrl:folder+'wasm/',iccUrl:folder+'iccs/'});
   let pdf;try{pdf=await loading.promise;}catch(error){await loading.destroy();if(error.name==='PasswordException')throw Error('This PDF needs a password. Save an unlocked copy and choose it again.');throw Error('This PDF could not be opened. Export it as a new PDF and try again.');}
-  return {count:pdf.numPages,async close(){await pdf.destroy();},
+  return {count:pdf.numPages,async close(){await loading.destroy();},
    async paint(number,canvas,{rotation=0,signal,margin=0}={}){
     check(signal);const page=await pdf.getPage(number);check(signal);
     const base=page.getViewport({scale:1,rotation:(page.rotate+rotation)%360});

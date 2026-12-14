@@ -8,10 +8,10 @@ import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
 import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
 import {sendTestJob} from './usb-print.mjs?v=10';
 import {jobPlan,assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
-import {openDocument} from './document-render.mjs?v=5';
+import {openDocument} from './document-render.mjs?v=14';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='13'){fresh.searchParams.set('v','13');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='14'){fresh.searchParams.set('v','14');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
@@ -23,6 +23,7 @@ if(!document.getElementById('choose-printer')){
  let usbDevice = null;
  const outputLabel = () => !usbDevice ? 'Original color' : printer.color ? ($('output-color').value === 'color' ? 'Color' : 'Grayscale') : 'Black and white';
  const history=[];
+ let queuedShare=null,receiving=false;
  function showScreen(next,focus=true){
   const screen=['print','activity','help'].includes(next)?next:'print';
   for(const name of ['print','activity','help'])$('screen-'+name).hidden=name!==screen;
@@ -32,10 +33,12 @@ if(!document.getElementById('choose-printer')){
   if(focus)$(screen+'-title').focus({preventScroll:true});
  }
  document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click',()=>{showScreen(b.dataset.screen);location.hash=b.dataset.screen;}));
- window.addEventListener('hashchange',()=>showScreen(location.hash.slice(1)));
+ window.addEventListener('hashchange',route);
+ window.addEventListener('pageshow',()=>{if(location.hash.startsWith('#share='))route();});
  function message(text,error=false){$('message').textContent=text;$('message').classList.toggle('error',error);$('message').hidden=!text;}
  function settings(){return {rotation:Number($('rotation').value),quality:$('quality').value};}
  function update(){
+  if(queuedShare&&!busy&&!loading&&!receiving&&!$('test-dialog').open)queueMicrotask(openQueuedShare);
   $('choose-printer').disabled = busy || loading || !usbAvailable;
   $('output-color').disabled = busy || loading;
   $('printer-name').textContent = printer.name;
@@ -251,7 +254,7 @@ if(!document.getElementById('choose-printer')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.13','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.14','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Format: '+(printer.capabilities?.format || printer.language),
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',
@@ -264,19 +267,32 @@ if(!document.getElementById('choose-printer')){
   if(busy||loading)return;busy=true;update();let report,error;
   try{report=await probePrinter(await navigator.usb.requestDevice({filters:[{classCode:7}]}));}
   catch(e){error=e;report=e.report;}
-  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.13',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
+  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.14',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
  });
  $('copy-diagnostics').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('usb-diagnostics').value);message('Connection details copied.');}catch{$('usb-diagnostics').focus();$('usb-diagnostics').select();message('Select and copy the details above.');}});
  $('usb-support').textContent=usbAvailable?'':'USB is unavailable in this browser. Open this HTTPS site directly in Android Chrome.';
- showScreen(location.hash.slice(1),false);update();renderHistory();
- if(location.hash.startsWith('#share=')){
-  const id=location.hash.slice(7);
+ function route(event){
+  const hash=location.hash.slice(1);
+  if(!hash.startsWith('share='))return showScreen(hash,!!event);
+  showScreen('print',false);
+  queuedShare=hash.slice(6);
   window.history.replaceState(null,'',location.pathname+'#print');
+  openQueuedShare();
+ }
+ function openQueuedShare(){
+  if(!queuedShare||busy||loading||receiving||$('test-dialog').open)return;
+  const id=queuedShare;
+  queuedShare=null;
+  receiving=true;
+  showScreen('print',false);
   receiveDocument(id);
  }
+ $('test-dialog').addEventListener('close',openQueuedShare);
+ route();update();renderHistory();
  async function receiveDocument(id){
   const errors={
    count:'Share one PDF, JPG or PNG at a time.',
+   missing:'No attachment arrived. Download the file first, then use Choose a file.',
    size:'Share a nonempty file up to 20 MB.',
    read:'Could not read the file. Save it on your phone and choose it here.',
    expired:'This share expired. Share the file again or choose it here.'
@@ -285,20 +301,24 @@ if(!document.getElementById('choose-printer')){
   const channel=new MessageChannel();
   let timer;
   try{
-   const worker=navigator.serviceWorker?.controller;
-   if(!worker)throw Error(errors.expired);
    const result=await new Promise((resolve,reject)=>{
     timer=setTimeout(()=>reject(Error(errors.expired)),10000);
     channel.port1.onmessage=event=>resolve(event.data);
-    worker.postMessage({type:'receive-document',id},[channel.port2]);
+    channel.port1.onmessageerror=()=>reject(Error(errors.read));
+    const sw=navigator.serviceWorker;
+    const request=worker=>worker.postMessage({type:'receive-document',id},[channel.port2]);
+    if(sw?.controller)request(sw.controller);
+    else if(sw)sw.ready.then(reg=>request(reg.active)).catch(reject);
+    else reject(Error(errors.expired));
    });
    if(!result.file)throw Error(errors[result.error]||errors.read);
+   if(source)await clearFile();
    loading=false;
    await chooseFile(result.file);
-  }catch(e){message(e.message||errors.read,true);}
+  }catch(e){message(Object.values(errors).includes(e.message)?e.message:errors.read,true);}
   finally{
-   clearTimeout(timer);channel.port1.close();loading=false;update();
-   if(!source&&!$('message').hidden)$('message').scrollIntoView({block:'center'});
+   clearTimeout(timer);channel.port1.close();receiving=false;loading=false;update();
+   if(!$('message').hidden)$('message').scrollIntoView({block:'center'});
   }
  }
 }
