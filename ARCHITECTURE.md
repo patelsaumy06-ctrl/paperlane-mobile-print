@@ -1,5 +1,5 @@
 # Mobile-only architecture
-Version 0.19.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
+Version 0.20.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
 
 ## Document pipeline
 File validation → local PDF.js or ImageBitmap rendering → preview and USB selection → page and copy validation → sequential rasterization → encoding for the selected printer → review → confirmed USB transfer.
@@ -19,7 +19,7 @@ For a matched USB inkjet the app creates a module worker per page. HP mode 10 an
 
 ## USB transport
 Samsung requires exact VID 04e8/PID 345b, configuration 1/interface 1/alternate 0/printer class 7/protocol 2/bulk OUT 2. Select USB printer triggers Chrome’s chooser. Confirmation opens the selected device for printing. Transfers advance in 16 KiB chunks, counting only acknowledged bytes. Operations time out; cancellation and cleanup are bounded. Ambiguous results are never retried automatically or labelled Printed. No device reset, firmware update or persistent configuration writes occur.
-For HP, Canon and Epson printers outside the fixed profiles, selection looks for class 7, subclass 1, protocol 4 with bulk IN and OUT. A temporary session sends only Get-Printer-Attributes over HTTP on that interface. Paperlane checks for color, Print-Job, compatible paper and PDF, sRGB PWG Raster or JPEG, then releases the interface. The renderer converts the document locally into the negotiated format. Confirmation uses a new session on the same device for Print-Job. Each response is read to the HTTP message boundary and matched by IPP request ID. JPEG uses one request per sheet.
+For printers of any brand outside the fixed profiles, selection looks for class 7, subclass 1, protocol 4 with bulk IN and OUT. A temporary session sends only Get-Printer-Attributes over HTTP on that interface. Paperlane checks for color or monochrome printing, Print-Job, compatible paper and PDF, sRGB or sGray PWG Raster or JPEG, then releases the interface. The renderer converts the document locally into the negotiated format. Confirmation uses a new session on the same device for Print-Job. Each response is read to the HTTP message boundary and matched by IPP request ID. JPEG uses one request per sheet.
 
 The entire job is prepared before opening the print session. No document data is sent by preview, preparation or access-only diagnostics. Canceling review discards prepared bytes. Stopping transmission cannot retract bytes already received.
 

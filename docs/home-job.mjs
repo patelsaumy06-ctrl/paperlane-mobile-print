@@ -1,11 +1,12 @@
 import {join} from './ipp-codec.mjs';
 import {compressPage,makePdfJob} from './color-pdf.mjs';
-import {rasterPage} from './pwg-raster.mjs';
+import {rasterPage} from './pwg-raster.mjs?v=20';
 import {MAX_JOB_BYTES} from './document-core.mjs';
 
 export async function prepareHomePage(canvas,caps,color,sheets,signal){
+  if(caps.color===false&&color)throw Error("This printer supports grayscale only.");
   if(caps.format==='application/pdf')return compressPage(canvas,color,signal);
-  if(caps.format==='image/pwg-raster')return {bytes:await rasterPage(canvas,caps.dpi,color,sheets,signal)};
+  if(caps.format==='image/pwg-raster')return {bytes:await rasterPage(canvas,caps.dpi,color,sheets,signal,caps.grayRaster)};
   if(caps.format!=='image/jpeg')throw Error('Unsupported home printer format.');
   if(!color){
     const ctx=canvas.getContext('2d'), image=ctx.getImageData(0,0,canvas.width,canvas.height);

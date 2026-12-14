@@ -12,17 +12,17 @@ function attr(tag,key,data){
   return Buffer.concat([Buffer.from([tag,0,key.length]),Buffer.from(key),
     Buffer.from([data.length>>8,data.length&255]),data]);
 }
-function attributes(format) {
+function attributes(format,mono) {
   return Buffer.concat([Buffer.from([4]),
     attr(0x23,'operations-supported',[0,0,0,11]),attr(0x23,'',[0,0,0,2]),
-    attr(0x22,'color-supported',[1]),attr(0x44,'print-color-mode-supported','color'),
+    attr(0x22,'color-supported',[mono?0:1]),attr(0x44,'print-color-mode-supported',mono?'monochrome':'color'),
     attr(0x44,'','monochrome'),attr(0x49,'document-format-supported',format),
     attr(0x44,'media-supported',A4),attr(0x44,'sides-supported','one-sided'),
-    attr(0x44,'pwg-raster-document-type-supported','srgb_8'),
+    attr(0x44,'pwg-raster-document-type-supported',mono?'sgray_8':'srgb_8'),
     attr(0x32,'pwg-raster-document-resolution-supported',[0,0,1,44,0,0,1,44,3])]);
 }
 // Synthetic family names. No model-specific capabilities are assumed.
-function fake(vendorId,productName,format,{chunked=false,rejectAt=0}={}){
+function fake(vendorId,productName,format,{chunked=false,rejectAt=0,mono=false}={}){
   const alt={interfaceClass:7,interfaceSubclass:1,interfaceProtocol:4,alternateSetting:1,
     endpoints:[{type:'bulk',direction:'out',endpointNumber:5},{type:'bulk',direction:'in',endpointNumber:6}]};
   const raw={...alt,alternateSetting:0,interfaceProtocol:2};
@@ -58,7 +58,7 @@ function fake(vendorId,productName,format,{chunked=false,rejectAt=0}={}){
         const status=requests.length===rejectAt?[4,10]:[0,0];
         const ipp=Buffer.concat([Buffer.from([1,1,...status]),body.subarray(4,8),Buffer.from([1]),
           attr(0x47,'attributes-charset','utf-8'),attr(0x48,'attributes-natural-language','en'),
-          op===11?attributes(format):Buffer.concat([Buffer.from([2]),attr(0x21,'job-id',[0,0,0,5])]),Buffer.from([3])]);
+          op===11?attributes(format,mono):Buffer.concat([Buffer.from([2]),attr(0x21,'job-id',[0,0,0,5])]),Buffer.from([3])]);
         incoming=Buffer.concat([Buffer.from('HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\n'+
           (chunked?'Transfer-Encoding: chunked\r\n\r\n'+ipp.length.toString(16)+'\r\n':'Content-Length: '+ipp.length+'\r\n\r\n')),
           ipp,Buffer.from(chunked?'\r\n0\r\n\r\n':'')]);
@@ -147,7 +147,7 @@ test('no unverified protocol, one-way USB, unsupported color, format or A4 fallb
   assert.equal(homeInterface(d),null);
   assert.throws(()=>identifyPrinter(d),/no IPP/);
   const attrs=new Map([['operations-supported',[2]],['color-supported',[false]]]);
-  assert.throws(()=>homeCapabilities(attrs),/color/);
+  assert.throws(()=>homeCapabilities(attrs),/format/);
   attrs.set('color-supported',[true]);
   attrs.set('document-format-supported',['image/pwg-raster']);
   assert.throws(()=>homeCapabilities(attrs),/format/);
@@ -249,6 +249,18 @@ test('print screen checks the selected device, waits for confirmation and clears
   await byId('confirm-test').click();
   assert.equal(d.requests.length,4);
   assert.ok(d.requests[3].includes('/Count 1'));
+  selected=fake(0xabba,'Generic monochrome','application/pdf',{mono:true});
+  await byId('choose-printer').click();
+  assert.equal(byId('color-setting').hidden,true);
+  assert.equal(byId('mono-options').hidden,true);
+  assert.match(byId('printer-capability').textContent,/Grayscale .*IPP over USB/);
+  byId('main-action').click();
+  await waitFor(()=>byId('test-dialog').open);
+  assert.equal(selected.requests.length,1);
+  await byId('confirm-test').click();
+  assert.equal(selected.requests.length,2);
+  assert.ok(selected.requests[1].includes('/DeviceGray'));
+  assert.ok(selected.requests[1].includes('monochrome'));
   await byId('remove-file').click();
   selected={vendorId:0x04b8,productName:'Legacy inkjet',configurations:[]};
   await byId('choose-printer').click();
@@ -259,5 +271,45 @@ test('print screen checks the selected device, waits for confirmation and clears
   await byId('choose-printer').click();
   assert.equal(byId('print-test').disabled,false);
   assert.equal(byId('color-setting').hidden,true);
-  assert.match(byId('printer-capability').textContent,/Samsung/);
+  assert.match(byId('printer-name').textContent,/Samsung/);
+  assert.match(byId('printer-capability').textContent,/Black and white/);
+});
+
+test('unknown USB vendors use negotiated color PDF, never guessed raw commands',async()=>{
+ const d=fake(0xdead,'Unlisted IPP device','application/pdf');
+ assert.equal(identifyPrinter(d).language,'ipp');
+ const caps=await inspectHomePrinter(d);
+ assert.equal(caps.color,true);
+ const page=await prepareHomePage(canvas,caps,true,1);
+ await sendHomeJob(d,buildHomeJob([page],1,caps,true));
+ assert.ok(d.requests[1].includes('/DeviceRGB'));
+ d.configurations[0].interfaces[0].alternates.pop();
+ assert.throws(()=>identifyPrinter(d),/no IPP/);
+});
+test('a monochrome IPP device gets single-channel PWG Raster',async()=>{
+ const d=fake(0xabcd,'Unlisted mono','image/pwg-raster',{mono:true});
+ const caps=await inspectHomePrinter(d);
+ assert.equal(caps.color,false);
+ await assert.rejects(prepareHomePage(canvas,caps,true,1),/grayscale/);
+ const part=await prepareHomePage(canvas,caps,false,1);
+ const job=buildHomeJob([part],1,caps,false);
+ await sendHomeJob(d,job);
+ assert.ok(d.requests[1].includes('monochrome'));
+ const data=Buffer.from(job.documents[0]);
+ const field=i=>data.readUInt32BE(4+i);
+ assert.deepEqual([field(388),field(392),field(400),field(420)],[8,2480,18,1]);
+ let pos=1800,rows=0;
+ while(rows<3507){
+  rows+=data[pos++]+1;
+  let length=0;
+  while(length<2480){
+   const repeat=data[pos++]+1;
+   assert.ok(repeat<=128);
+   assert.equal(data[pos++],length<1240?54:18);
+   length+=repeat;
+  }
+  assert.equal(length,2480);
+ }
+ assert.equal(rows,3507);
+ assert.equal(pos,data.length);
 });

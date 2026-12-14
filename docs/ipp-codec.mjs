@@ -65,14 +65,21 @@ export function homeCapabilities(attrs) {
   const get=key=>attrs.get(key)||[];
   if(!get('operations-supported').includes(2))throw Error('This printer did not advertise IPP Print-Job.');
   const modes=get('print-color-mode-supported');
-  if(get('color-supported').includes(false) || !(modes.includes('color') || (get('color-supported').includes(true) && (!modes.length||modes.includes('auto')))))
-    throw Error('The printer did not report color printing over this USB connection.');
+  const colorFlag=get('color-supported');
+  const mono=colorFlag.includes(false)||modes.includes('monochrome')||modes.includes('process-monochrome');
+  const canColor=!colorFlag.includes(false)&&(modes.includes('color')||
+   (colorFlag.includes(true)&&(!modes.length||modes.includes('auto'))));
+  if(!canColor&&!mono)throw Error('The printer did not report a compatible color or monochrome mode.');
   const media=get('media-supported');
   if(media.length && !media.includes(A4))throw Error('This USB printer did not advertise A4 paper.');
   const formats=get('document-format-supported');
   const dpi=[300,360,150,600].find(n=>get('pwg-raster-document-resolution-supported').includes(n));
-  const pwg=formats.includes('image/pwg-raster') && dpi && get('pwg-raster-document-type-supported').includes('srgb_8');
-  const format=formats.includes('application/pdf')?'application/pdf':pwg?'image/pwg-raster':formats.includes('image/jpeg')?'image/jpeg':null;
-  if(!format)throw Error('No compatible color format was advertised. Paperlane supports PDF, sRGB PWG Raster or JPEG over IPP.');
-  return {format,dpi,modes,media:media.includes(A4),simplex:get('sides-supported').includes('one-sided')};
+  const types=get('pwg-raster-document-type-supported');
+  const raster=formats.includes('image/pwg-raster')&&dpi;
+  const rgb=raster&&types.includes('srgb_8'),gray=raster&&types.includes('sgray_8');
+  const format=formats.includes('application/pdf')?'application/pdf':
+   rgb||(!canColor&&gray)?'image/pwg-raster':formats.includes('image/jpeg')?'image/jpeg':gray?'image/pwg-raster':null;
+  if(!format)throw Error('No compatible format advertised. Paperlane supports PDF, JPEG and 8-bit sRGB or grayscale PWG Raster.');
+  const color=canColor&&(format!=='image/pwg-raster'||!!rgb);
+  return {format,dpi,modes,color,grayRaster:!!gray,media:media.includes(A4),simplex:get('sides-supported').includes('one-sided')};
 }

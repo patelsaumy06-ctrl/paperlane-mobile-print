@@ -14,10 +14,8 @@ const colorModels = [
   {vendorId: 0x04b8, name: 'Epson WorkForce Pro WF-C5790', language: 'postscript',
     descriptor: /^(?:EPSON\s+)?(?:WorkForce Pro )?WF-C5790(?: Series)?$/i}
 ];
-export const chooserFilters = [
-  {vendorId: PROFILE.vendorId, productId: PROFILE.productId},
-  ...[...new Set([0x04f9, ...colorModels.map(model => model.vendorId)])].map(vendorId => ({vendorId, classCode: 7}))
-];
+// The USB class permits discovery. Only validated profiles or IPP may send jobs.
+export const chooserFilters = [{classCode:7}];
 export function homeInterface(device) {
   const configs=device.configuration?[device.configuration]:(device.configurations || []);
   for(const config of configs)for(const iface of config.interfaces)for(const alt of iface.alternates){
@@ -31,20 +29,21 @@ export function homeInterface(device) {
 
 export function identifyPrinter(device) {
   if (device.vendorId === PROFILE.vendorId && device.productId === PROFILE.productId) return samsung;
+  const ipp=homeInterface(device);
+  // Keep existing direct profiles when their raw printer interface is available.
+  const direct=!ipp||printerInterfaces(device).some(i=>[1,2].includes(i.protocol)&&i.output!==null);
   const model = /^(?:Brother\s+)?(HL-L(?:8260CDW|8360CDW|9310CDW))(?:\s+series)?$/i.exec(device.productName?.trim());
-  if (device.vendorId === 0x04f9 && model) {
+  if (direct && device.vendorId === 0x04f9 && model) {
     return {name: 'Brother ' + model[1].toUpperCase(), language: 'pdf', color: true};
   }
   const profile = colorModels.find(entry => entry.vendorId === device.vendorId &&
     entry.descriptor.test(device.productName?.trim()));
-  if (profile) return {name: profile.name, language: profile.language, color: true};
-  if ([0x03f0,0x04a9,0x04b8].includes(device.vendorId) && homeInterface(device))
-    return {name:device.productName || 'USB printer',language:'ipp',color:false};
+  if (direct && profile) return {name: profile.name, language: profile.language, color: true};
+
+  if(ipp)return {name:device.productName || 'USB printer',language:'ipp',color:false};
   const inkjet=inkjetProfile(device);
   if(inkjet)return inkjet;
-  if ([0x03f0,0x04a9,0x04b8].includes(device.vendorId))
-    throw Error('No matching built-in driver and no IPP-over-USB interface. Tap “Check USB access only” for details.');
-  throw Error('This USB printer model does not have a Paperlane driver yet.');
+  throw Error('No matching built-in driver and no IPP-over-USB interface. Tap “Check USB access only” for details.');
 }
 
 export function printInterface(device, language) {

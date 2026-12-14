@@ -1,5 +1,5 @@
 # Paperlane mobile
-Version 0.19.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.20.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
@@ -9,6 +9,9 @@ Version 0.19.0. Print PDFs and photos from Android Chrome directly to a supporte
 5. Keep Chrome open and the cable connected. Check the paper after the transfer finishes.
 
 Start with one page when validating a new document. Sent means USB acknowledged the data; it does not prove physical completion. A stopped or failed transfer is never automatically retried. Cancel an incomplete job at the printer before retrying.
+
+## USB compatibility
+The picker discovers USB printer interfaces from any brand. IPP over USB requires a bidirectional printer interface and compatible print capabilities. Supported formats include PDF, JPEG and 8-bit sRGB or sGray PWG Raster. Paperlane uses grayscale when color is unavailable. Legacy USB printers still require a matching driver. Try one A4 test page first.
 
 ## Home printers (experimental)
 HP DeskJet, Canon PIXMA and Epson EcoTank are families with varying USB support. Use **Select USB printer** to query the device, then **Color** and **Print a test page**. Check the four labeled swatches on A4 before sending a longer job.

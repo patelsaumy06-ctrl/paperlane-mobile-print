@@ -50,3 +50,13 @@ With Paperlane closed and again while open, share one PDF from Files, a JPEG fro
 Gallery or Photos, and a downloaded attachment from WhatsApp, Gmail or Drive.
 Verify Paperlane appears, the correct file previews once after rotation and resume,
 and printing requires confirmation. Repeat offline and check Choose a file.
+
+## Cross-brand USB selection and editing in v0.20
+
+Offline Chrome simulation exercised an edited two-photo A4 sheet on HP DeskJet 2331,
+Canon PIXMA G2010, Epson L3210 and L120, Brother HL-L8260CDW, Canon LBP664Cdw
+and Samsung SCX-4650 4x21S. Sampled both full-resolution tiles and verified writes
+started only after confirmation. The Node tests cover unlisted IPP devices,
+grayscale PDF and single-channel PWG Raster, color PDF, RGB PWG Raster and JPEG.
+Physical printer checks for this release remain pending. Check the mode reported
+after selection, one A4 test sheet, then a mixed edited batch on each device.

@@ -1,20 +1,20 @@
 import {editPhoto} from './editor.mjs';
-import {identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs?v=10';
-import {inspectHomePrinter,sendHomeJob} from './ipp-usb.mjs?v=10';
-import {prepareHomePage,buildHomeJob} from './home-job.mjs';
+import {identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs?v=20';
+import {inspectHomePrinter,sendHomeJob} from './ipp-usb.mjs?v=20';
+import {prepareHomePage,buildHomeJob} from './home-job.mjs?v=20';
 import {prepareInkjetPage,buildInkjetJob} from './inkjet-job.mjs';
 import {compressPage} from './color-pdf.mjs';
 import {makeColorJob} from './color-job.mjs';
 import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
 import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
-import {sendTestJob} from './usb-print.mjs?v=10';
+import {sendTestJob} from './usb-print.mjs?v=20';
 import {layoutPlan,paintSheet} from './layout.mjs';
 import {assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
 import {thumbnailGrid} from './thumbnails.mjs?v=19';
 import {openBatch} from './batch.mjs?v=19';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='19'){fresh.searchParams.set('v','19');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='20'){fresh.searchParams.set('v','20');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
@@ -24,7 +24,9 @@ if(!document.getElementById('choose-printer')){
  const unselected = {name:'No printer selected',status:'Connect your printer with a USB cable.'};
  let printer = unselected;
  let usbDevice = null;
- const outputLabel = () => !usbDevice ? 'Original color' : printer.color ? ($('output-color').value === 'color' ? 'Color' : 'Grayscale') : 'Black and white';
+ const usesSpl=()=>printer.language==='spl';
+ const useColor=()=>printer.color&&$('output-color').value==='color';
+ const outputLabel = () => !usbDevice ? 'Original color' : usesSpl()?'Black and white':useColor()?'Color':'Grayscale';
  const history=[];
  let queuedShare=null,receiving=false;
  const thumbs=thumbnailGrid($('thumb-grid'),{
@@ -108,12 +110,12 @@ if(!document.getElementById('choose-printer')){
   $('choose-printer').disabled = busy || loading || !usbAvailable;
   $('output-color').disabled = busy || loading;
   $('printer-name').textContent = printer.name;
-  $('printer-capability').textContent = printer.status || (printer.color ? 'Color and grayscale · USB printing' : 'Black and white · Samsung USB printing');
+  $('printer-capability').textContent = printer.status || (printer.color ? 'Color and grayscale · USB printing' : 'Black and white · USB printing');
   $('usb-support').hidden=usbAvailable;
   $('print-test').hidden=!usbDevice;
   $('choose-printer').textContent=usbDevice?'Change printer':'Select USB printer';
   $('color-setting').hidden = !printer.color;
-  $('mono-options').hidden = !usbDevice || printer.color;
+  $('mono-options').hidden = !usbDevice || !usesSpl();
   $('drop-zone').hidden=!!selected;$('file-card').hidden=!selected;$('document-settings').hidden=!source;
   $('document-badge').textContent=loading?'OPENING':source?source.count+' PAGE'+(source.count===1?'':'S'):'UP TO 20 FILES';
   $('phone-options').hidden=mode!=='phone';$('usb-options').hidden=mode!=='usb';
@@ -227,7 +229,7 @@ if(!document.getElementById('choose-printer')){
    }
    if (usbDevice && (!printer.color || $('output-color').value === 'gray')) {
    const context=canvas.getContext('2d'),data=context.getImageData(0,0,608,864);
-   for(let y=0;y<864;y++)for(let x=0;x<608;x++){const i=(y*608+x)*4,v=printer.color ? Math.round(.2126*data.data[i]+.7152*data.data[i+1]+.0722*data.data[i+2]) : blackPixel(data.data[i],data.data[i+1],data.data[i+2],data.data[i+3],x,y,opts.quality)?0:255;data.data[i]=data.data[i+1]=data.data[i+2]=v;data.data[i+3]=255;}
+   for(let y=0;y<864;y++)for(let x=0;x<608;x++){const i=(y*608+x)*4,v=!usesSpl() ? Math.round(.2126*data.data[i]+.7152*data.data[i+1]+.0722*data.data[i+2]) : blackPixel(data.data[i],data.data[i+1],data.data[i+2],data.data[i+3],x,y,opts.quality)?0:255;data.data[i]=data.data[i+1]=data.data[i+2]=v;data.data[i+3]=255;}
    context.putImageData(data,0,0);
    }
    if(version===previewVersion){
@@ -270,12 +272,12 @@ if(!document.getElementById('choose-printer')){
     printer={name:model.name,status:'Checking color and paper formats over USB…'};
     update();
     model.capabilities=await inspectHomePrinter(device);
-    model.color=true;
+    model.color=model.capabilities.color;
     const format={'application/pdf':'PDF','image/pwg-raster':'PWG Raster','image/jpeg':'JPEG'}[model.capabilities.format];
-    model.status='Color and grayscale · IPP over USB · '+format;
+    model.status=(model.color?'Color and grayscale':'Grayscale')+' · IPP over USB · '+format;
    }else printInterface(device, model.language);
    printer = model; usbDevice = device; prepared = null;
-   $('output-color').value = 'color';
+   $('output-color').value = model.color?'color':'gray';
    message('Selected '+model.name+'.');
   } catch (error) {
    if(device){
@@ -310,28 +312,28 @@ if(!document.getElementById('choose-printer')){
  for(const route of ['phone','usb'])$(route+'-mode').addEventListener('click',()=>{mode=route;message('');update();preview();});
  $('device-print').addEventListener('click',()=>{if(objectUrl)window.open(objectUrl,'_blank','noopener');});
  $('share-file').addEventListener('click',async()=>{try{await navigator.share({files:[selected],title:selected.name});}catch(e){if(e.name!=='AbortError')message('Sharing is unavailable. Use Open full document.',true);}});
- function colorPage(canvas,sheets,signal){
-  const color=$('output-color').value==='color';
+ function prepareStandardPage(canvas,sheets,signal){
+  const color=useColor();
   if(printer.inkjet)return prepareInkjetPage(canvas,printer.language,color,signal);
   return printer.language==='ipp' ? prepareHomePage(canvas,printer.capabilities,color,sheets,signal) : compressPage(canvas,color,signal);
  }
- function colorJob(parts,copies){
+ function buildStandardJob(parts,copies){
   if(printer.inkjet)return buildInkjetJob(parts,copies,printer.language);
-  return printer.language==='ipp' ? buildHomeJob(parts,copies,printer.capabilities,$('output-color').value==='color') : makeColorJob(printer.language,parts,copies);
+  return printer.language==='ipp' ? buildHomeJob(parts,copies,printer.capabilities,useColor()) : makeColorJob(printer.language,parts,copies);
  }
  async function prepareDocument(){
   if(busy||loading||!source||!usbDevice)return;
   let plan;try{plan=planJob();}catch(e){return message(e.message,true);}
   busy=true;controller=new AbortController();$('stop-test').hidden=false;prepared=null;previewController?.abort();update();
-  const canvas=document.createElement('canvas');canvas.width=printer.color ? 1240 : PAGE.width/2;canvas.height=printer.color ? 1754 : PAGE.height/2;
+  const canvas=document.createElement('canvas');canvas.width=!usesSpl() ? 1240 : PAGE.width/2;canvas.height=!usesSpl() ? 1754 : PAGE.height/2;
   const parts=[],opts=settings();let total=0;
   try{
    for(let index=0;index<plan.layouts.length;index++){
     if(controller.signal.aborted)throw new DOMException('Preparation stopped','AbortError');
     message('Preparing A4 sheet '+(index+1)+' of '+plan.layouts.length+' on your phone…');
-    await paintSheet(source,plan.layouts[index],canvas,{...opts,kind:plan.kind,signal:controller.signal,samsung:!printer.color});
-    if (printer.color) {
-     const page = await colorPage(canvas,plan.sheets,controller.signal);
+    await paintSheet(source,plan.layouts[index],canvas,{...opts,kind:plan.kind,signal:controller.signal,samsung:usesSpl()});
+    if (!usesSpl()) {
+     const page = await prepareStandardPage(canvas,plan.sheets,controller.signal);
      controller.signal.throwIfAborted();
      total += page.bytes.length;
      if (total > MAX_JOB_BYTES) throw Error('Job exceeds 32 MB. Choose fewer pages.');
@@ -348,7 +350,7 @@ if(!document.getElementById('choose-printer')){
     if(total*plan.copies>MAX_JOB_BYTES)throw Error('This print job is too large. Choose fewer pages or use Text mode.');
     parts.push(bytes);
    }
-   const bytes=printer.color ? colorJob(parts,plan.copies) : assembleJob(parts,plan.copies);
+   const bytes=!usesSpl() ? buildStandardJob(parts,plan.copies) : assembleJob(parts,plan.copies);
    prepared={bytes,plan,name:$('file-name').textContent,type:'document'};
    $('test-title').textContent='Print '+plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+'?';
    $('review-summary').textContent=prepared.name+' · pages '+plan.pages.join(', ')+' · '+plan.copies+' cop'+(plan.copies===1?'y':'ies');
@@ -368,7 +370,7 @@ if(!document.getElementById('choose-printer')){
   }
   try {
    let bytes;
-   if (printer.color) {
+   if (!usesSpl()) {
     const canvas = document.createElement('canvas');
     canvas.width = 620; canvas.height = 877;
     const ctx = canvas.getContext('2d');
@@ -376,13 +378,14 @@ if(!document.getElementById('choose-printer')){
     ctx.fillStyle = 'black'; ctx.font = '24px sans-serif';
     ctx.fillText('Paperlane USB print test',32,75);
     ctx.font = '18px sans-serif'; ctx.fillText(printer.name,32,112);
-    ['Red','Green','Blue','Black'].forEach((label,index) => {
+    const swatches=useColor()?['Red','Green','Blue','Black']:['#ccc','#888','#444','#000'];
+    swatches.forEach((label,index) => {
      const x=32+index*140;
      ctx.fillStyle=label; ctx.fillRect(x,145,105,75);
-     ctx.fillStyle='black'; ctx.fillText(label,x,250);
+     ctx.fillStyle='black'; ctx.fillText(useColor()?label:['Light','Mid','Dark','Black'][index],x,250);
     });
-    const page = await colorPage(canvas,1,controller?.signal);
-    bytes = colorJob([page],1);
+    const page = await prepareStandardPage(canvas,1,controller?.signal);
+    bytes = buildStandardJob([page],1);
    } else { bytes = makeTestJob(); }
    prepared={bytes,plan:{pages:[1],copies:1,sheets:1},type:'test'};
    $('test-title').textContent='Print one test page?';
@@ -411,7 +414,7 @@ if(!document.getElementById('choose-printer')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.19','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.20','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Format: '+(printer.capabilities?.format || printer.language),
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',

@@ -25,7 +25,7 @@ for (const [vendorId, productName, language] of [
       async claimInterface(n){assert.equal(n,3)},async releaseInterface(n){assert.equal(n,3)},
       async transferOut(n,bytes){assert.equal(n,6); captured.push(bytes); return {status:'ok',bytesWritten:bytes.length}}
     };
-    assert.ok(chooserFilters.some(filter=>filter.vendorId===vendorId && filter.classCode===7));
+    assert.ok(chooserFilters.some(filter=>filter.vendorId===undefined && filter.classCode===7));
     const model = identifyPrinter(device);
     assert.equal(model.language,language);
     assert.equal(model.color,true);
