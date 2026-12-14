@@ -1,5 +1,5 @@
 # Paperlane mobile
-Version 0.16.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.17.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
@@ -71,4 +71,4 @@ Run **npm run offline** after every change under docs/ and commit the generated 
 ## Android sharing
 After installation, share up to 20 downloaded PDFs, JPEGs and PNGs (20 MB each, 50 MB total) from WhatsApp, Gallery or Files using the Android Share menu. Pick Paperlane and check the preview before selecting a USB printer. Sharing alone never prints. If an older installation lacks the share target, close all Paperlane windows, reopen online to update and reinstall if necessary.
 
-For USB printing, select multiple files in Files or Gallery and share to Paperlane, or use Choose files. Select a file under Print order and use Move up, Move down or Remove. PDFs move as a unit. Custom page selections follow their files. Pages run continuously across files, one sheet per photo. Each job allows up to 20 sheets including copies and 32 MB of encoded print data. For larger jobs choose smaller page ranges. System printing handles a single file.
+For USB printing, select multiple files in Files or Gallery and share to Paperlane, or use Choose files. Each thumbnail shows a photo or the first page of a PDF. Tap to preview, drag its dotted handle to reorder, or use Move up, Move down or Remove. PDFs move as a unit. Custom page selections follow their files. Pages run continuously across files, one sheet per photo. Each job allows up to 20 sheets including copies and 32 MB of encoded print data. For larger jobs choose smaller page ranges. System printing handles a single file.

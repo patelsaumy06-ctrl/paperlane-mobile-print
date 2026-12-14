@@ -1,5 +1,5 @@
 # Mobile-only architecture
-Version 0.16.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
+Version 0.17.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
 
 ## Document pipeline
 File validation → local PDF.js or ImageBitmap rendering → preview and USB selection → page and copy validation → sequential rasterization → encoding for the selected printer → review → confirmed USB transfer.

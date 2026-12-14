@@ -46,3 +46,19 @@ test('edits retain PDF pages, selected content and print order even with duplica
  assert.equal(source.count,2);
  await source.close();
 });
+
+test('thumbnail indexing and direct drops preserve page selections and output order',async()=>{
+ const indexed=[],printed=[];
+ const source=await openBatch([pdf,jpg,pdf,jpg],async file=>({
+  count:file.type==='application/pdf'?2:1,close(){},
+  paint(n){printed.push([file,n]);}
+ }),async(item,doc,n)=>indexed.push(item.file));
+ assert.equal(indexed.length,4);
+ assert.deepEqual(source.edit(2,3,'2,3'),{page:6,range:'1, 6'});
+ assert.deepEqual(source.items.map(i=>indexed.indexOf(i.file)),[1,2,3,0]);
+ for(let page=1;page<=6;page++)await source.paint(page,null,{});
+ assert.deepEqual(printed.map(([file,n])=>[indexed.indexOf(file),n]),[[1,1],[2,1],[2,2],[3,1],[0,1],[0,2]]);
+ assert.deepEqual(source.edit(5,0,'all'),{page:1,range:'all'});
+ assert.throws(()=>source.edit(1,4,'all'));
+ await source.close();
+});

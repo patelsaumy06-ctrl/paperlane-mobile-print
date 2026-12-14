@@ -8,10 +8,11 @@ import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
 import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
 import {sendTestJob} from './usb-print.mjs?v=10';
 import {jobPlan,assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
-import {openBatch} from './batch.mjs?v=16';
+import {thumbnailGrid} from './thumbnails.mjs';
+import {openBatch} from './batch.mjs?v=17';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='16'){fresh.searchParams.set('v','16');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='17'){fresh.searchParams.set('v','17');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
@@ -24,6 +25,12 @@ if(!document.getElementById('choose-printer')){
  const outputLabel = () => !usbDevice ? 'Original color' : printer.color ? ($('output-color').value === 'color' ? 'Color' : 'Grayscale') : 'Black and white';
  const history=[];
  let queuedShare=null,receiving=false;
+ const thumbs=thumbnailGrid($('thumb-grid'),{
+  select(item){if(!busy&&!loading){previewPage=item.first;preview();}},
+  move(item,target){
+   if(source?.items.includes(item))editSelection(target,source.at(previewPage)===item?previewPage:item.first);
+  }
+ });
  function showScreen(next,focus=true){
   const screen=['print','activity','help'].includes(next)?next:'print';
   for(const name of ['print','activity','help'])$('screen-'+name).hidden=name!==screen;
@@ -41,6 +48,7 @@ if(!document.getElementById('choose-printer')){
   if(queuedShare&&!busy&&!loading&&!receiving&&!$('test-dialog').open)queueMicrotask(openQueuedShare);
   const batch=source?.items.length>1;
   $('batch-list').hidden=!batch;
+  thumbs.update(batch?source.at(previewPage):null,busy||loading);
   $('batch-file').disabled=busy||loading;
   if(batch){
    const current=source.at(previewPage);
@@ -93,6 +101,7 @@ if(!document.getElementById('choose-printer')){
  }
  async function clearFile(){
   previewVersion++;previewController?.abort();prepared=null;
+  thumbs.render([]);
   const old=source;source=null;selected=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;
   $('batch-file').replaceChildren();$('open-file').removeAttribute?.('href');
   $('preview').replaceChildren();update();await old?.close();
@@ -100,6 +109,7 @@ if(!document.getElementById('choose-printer')){
  function renderSelection(){
    const batch=source.items.length>1;
    selected=source.items[0].file;
+   thumbs.render(batch?source.items:[]);
    if(batch){
     mode='usb';
     $('batch-file').replaceChildren(...source.items.map(({file,first,last},index)=>{
@@ -116,10 +126,10 @@ if(!document.getElementById('choose-printer')){
    $('file-kind').textContent=batch?'USB':selected.type==='application/pdf'?'PDF':selected.type==='image/png'?'PNG':'JPG';
    $('file-size').textContent=Math.ceil(source.size/1024)+' KB · '+(batch?'Print together via USB':'stored on this phone');
  }
- function editSelection(action){
+ function editSelection(action,page=previewPage){
   if(busy||loading||!source||source.items.length<2||$('test-dialog').open)return;
   let edited;
-  try{edited=source.edit(previewPage,action,$('page-range').value);}
+  try{edited=source.edit(page,action,$('page-range').value);}
   catch(error){message(error.message,true);return;}
   prepared=null;
   previewPage=edited.page;
@@ -136,7 +146,10 @@ if(!document.getElementById('choose-printer')){
   loading=true;message('Opening on your phone…');update();
   try{
    await clearFile();
-   source=await openBatch(files);
+   source=await openBatch(files,undefined,async(item,doc,n)=>{
+    message('Preparing thumbnail '+n+' of '+files.length+'…');
+    await thumbs.capture(item,doc);
+   });
    renderSelection();
    const batch=source.items.length>1;
    previewPage=1;$('page-range').value=!batch&&source.count>20?'1-20':'all';
@@ -303,7 +316,7 @@ if(!document.getElementById('choose-printer')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.16','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.17','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Format: '+(printer.capabilities?.format || printer.language),
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',

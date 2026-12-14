@@ -12,7 +12,7 @@ async function identify(file){
 }
 
 // Index every file before review. Keep just one decoded document on the phone.
-export async function openBatch(files,open=openDocument){
+export async function openBatch(files,open=openDocument,onIndex){
  if(!files.length||files.length>20)throw Error('Choose between 1 and 20 files.');
  let size=files.reduce((sum,file)=>sum+file.size,0);
  if(files.some(file=>!file.size||file.size>20*1024*1024)||size>50*1024*1024)
@@ -32,7 +32,10 @@ export async function openBatch(files,open=openDocument){
    current={file,first:count+1,last:count+active.count};
    items.push(current);
    count=current.last;
-   if(files.length>1)await release();
+   if(files.length>1){
+    await onIndex?.(current,active,items.length);
+    await release();
+   }
   }catch(error){
    await release();
    throw Error(original.name+' - '+(error.message||'Unable to read this file.'));
@@ -44,9 +47,9 @@ export async function openBatch(files,open=openDocument){
   const item=at(page);
   const index=items.indexOf(item);
   const offset=page-item?.first;
-  const target=index+(action==='up'?-1:action==='down'?1:0);
+  const target=Number.isInteger(action)?action:index+(action==='up'?-1:action==='down'?1:0);
   if(closed||!item||items.length<2||target<0||target>=items.length||
-     !['up','down','remove'].includes(action))throw Error('Cannot edit this file.');
+     (!Number.isInteger(action)&&!['up','down','remove'].includes(action)))throw Error('Cannot edit this file.');
   let selection;
   if(range==='none')selection=[];
   else if(range.trim()&&!/^all$/i.test(range.trim())){
