@@ -28,7 +28,7 @@ export function thumbnailGrid(grid,{select,move}){
    button.type='button';
    button.className='file-thumb';
    const count=item.last-item.first+1;
-   const kind=item.file.type==='application/pdf'?'PDF · '+count+(count===1?' page':' pages'):'Photo';
+   const kind=item.file.type==='application/pdf'?'PDF · '+count+(count===1?' page':' pages'):item.edits?'Photo · edited':'Photo';
    button.setAttribute('aria-label',(index+1)+'. '+item.file.name+', '+kind);
    const handle=span('thumb-grip','');
    handle.setAttribute('aria-hidden','true');

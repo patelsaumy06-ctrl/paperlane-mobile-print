@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import {parsePages} from './document-core.mjs?v=5';
-import {openDocument} from './document-render.mjs?v=18';
+import {openDocument} from './document-render.mjs?v=19';
 
 async function identify(file){
  const b=new Uint8Array(await file.slice(0,12).arrayBuffer());
@@ -75,22 +75,30 @@ export async function openBatch(files,open=openDocument,onIndex){
    range:kept?(kept.join(', ')||'none'):'all'
   };
  }
- return {items,get count(){return count;},get size(){return size;},at,edit,
-  paint(page,canvas,options){
+ function withDocument(page,signal,run){
    const task=tail.then(async()=>{
-    options.signal?.throwIfAborted();
+    signal?.throwIfAborted();
     const item=at(page);
     if(closed||!item)throw Error('Page unavailable.');
     if(current!==item){
      await release();
-     options.signal?.throwIfAborted();
+     signal?.throwIfAborted();
      active=await open(item.file);
      current=item;
     }
-    return active.paint(page-item.first+1,canvas,options);
+    return run(active,item);
    });
    tail=task.catch(()=>{});
    return task;
+ }
+ return {items,get count(){return count;},get size(){return size;},at,edit,
+  paint(page,canvas,options){
+   return withDocument(page,options.signal,(doc,item)=>doc.paint(page-item.first+1,canvas,{
+    ...options,edits:options.original?undefined:item.edits
+   }));
+  },
+  sample(item){
+   return withDocument(item.first,null,doc=>doc.sample());
   },
   async close(){closed=true;await tail;await release();}
  };

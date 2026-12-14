@@ -1,5 +1,5 @@
 # Paperlane mobile
-Version 0.18.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.19.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
@@ -76,3 +76,6 @@ For USB printing, select multiple files in Files or Gallery and share to Paperla
 ## Offline smart layouts
 USB jobs can fit 2, 4, 6 or 9 source pages on A4, or repeat a single photo across the grid.
 Each edge has an independent 5–60 mm margin. Passport mode center-crops photos to 35 × 45, 51 × 51 or 25 × 35 mm and makes 1–20 prints per photo. ID mode places each pair in stacked 85.6 × 54 mm frames. Use tightly cropped front and back images, in that order. Check a physical sample for scaling and framing. The app does not validate official photo requirements.
+
+## Individual photo edits
+In USB mode, tap a photo and choose Edit photo. Crop on the original image, rotate in 90 degree steps, resize relative to its print area (10–150%) and set brightness (20–200%). Above 100% size the frame clips overflow. Apply edits updates the current job only. Reset photo and apply to restore the original. PDFs, system print and shared originals are unaffected.

@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f7fc"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="Your pocket print desk. Choose a document or photo, preview it, and print from your phone.">
-<title>Paperlane · Your pocket print desk</title><link rel="icon" href="./icon.svg?v=11" type="image/svg+xml"><link rel="stylesheet" href="./style.css?v=18"><script src="./app.js?v=18" type="module"></script>
+<title>Paperlane · Your pocket print desk</title><link rel="icon" href="./icon.svg?v=11" type="image/svg+xml"><link rel="stylesheet" href="./style.css?v=19"><script src="./app.js?v=19" type="module"></script>
 <link rel="manifest" href="./manifest.webmanifest"><script type="module" src="./install.js"></script>
 </head>
 <body>
@@ -37,6 +37,7 @@
 <button id="batch-down" type="button">↓ Move down</button>
 <button id="batch-remove" type="button">Remove</button>
 </div><p class="muted compact" id="batch-status" role="status"></p></div>
+<button type="button" class="button secondary wide" id="edit-photo" hidden>Edit photo</button>
 <section id="smart-layout" aria-label="Smart print layout">
 <label for="layout">Smart print layout · A4</label>
 <select id="layout">
@@ -56,7 +57,7 @@
 <section id="document-settings" class="card" hidden aria-labelledby="settings-title"><h2 id="settings-title">Print settings</h2>
 <label for="page-range">Source pages</label><input id="page-range" value="all" placeholder="all or 1-3, 5" autocomplete="off" spellcheck="false"><p class="muted compact">Choose up to 20 source pages. Maximum 20 sheets including copies.</p>
 <div class="settings-grid"><div><label for="copies">Set copies</label><select id="copies"><option value="1">1 copy</option><option value="2">2 copies</option><option value="3">3 copies</option></select></div>
-<div><label for="rotation">Rotate page</label><select id="rotation"><option value="0">No rotation</option><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">90° anticlockwise</option></select></div>
+<div><label for="rotation">Rotate all pages</label><select id="rotation"><option value="0">No rotation</option><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">90° anticlockwise</option></select></div>
 <div id="mono-options"><label for="quality">Black &amp; white</label><select id="quality"><option value="text">Text — crisp edges</option><option value="photo">Photo — grey tones</option></select></div></div>
 <p id="plan-summary" class="muted"></p></section>
 </div><section class="card print-panel" aria-labelledby="print-heading">
@@ -81,15 +82,34 @@
 <details><summary>Which other color printers can I use?</summary><p>Use Select USB printer with one of these models:</p><ul><li>HP Color LaserJet Enterprise M553n, M553dn or M553x</li><li>Canon Color imageCLASS LBP654Cdw or LBP664Cdw</li><li>Epson WorkForce Pro WF-C5790</li><li>Brother HL-L8260CDW, HL-L8360CDW or HL-L9310CDW</li></ul><p>Choose Color or Grayscale, then Print a test page. These profiles require a standard USB printer interface. Color output on these models awaits a physical test.</p></details>
 <details><summary>Why does USB access need permission?</summary><p>Chrome asks you to select the printer before a website can open it. The website must use HTTPS and your phone must support USB host/OTG. No desktop companion or separate printing app is used for this check.</p></details>
 <details><summary>The printer is missing from the list</summary><p>Check that the printer is powered on, the cable supports data and the phone supports OTG. Some phones have an OTG setting. Open the site directly in Android Chrome instead of an in-app browser. The chooser lists USB printer-class devices; a device using a different interface may not appear.</p></details>
+<details><summary>How do I edit just one photo?</summary><p>In USB mode, select a photo and tap Edit photo. Crop shows the original image. Drag the corners, then tap Done cropping. Rotate or adjust print size and brightness. Apply edits updates this job only. Reset photo and apply to undo edits. System print opens the original.</p></details>
 <details><summary>How do I fit several photos on A4?</summary><p>Choose USB cable, select your files and pick a Smart print layout. Drag thumbnails to arrange the photos. With one photo you can fill every slot with the same image. Source pages picks the input pages. Set copies repeats the entire layout.</p><p>For ID cards, crop each side to the card edges before importing, then select the front followed by the back. Passport photos use a centered crop. Check the framing and measure a test print before making more copies. Printer scaling can affect dimensions.</p></details>
 <details><summary>How do I print my own document?</summary><p>Choose Files, Photos or Camera. Select pages and copies, rotate if needed, and choose Text or Photo mode. Review &amp; print prepares the job locally. Your document is sent only after you confirm. All output fits portrait A4, one-sided. Select a supported color USB printer to enable Color or Grayscale. Landscape source pages can be rotated using the preview.</p></details>
 <details><summary>What does System print do?</summary><p>It opens your selected file for your phone’s existing print service. It does not add a Samsung USB driver. This option is for printers your phone already supports, such as compatible Wi-Fi printers.</p></details>
 <details><summary>Which documents can I select?</summary><p>Select up to 20 PDFs, JPGs or PNGs for USB printing, up to 20 MB each and 50 MB total. Export Word to PDF or HEIC photos to JPG/PNG first. Camera captures a photo where supported; scanning and automatic cropping are not included.</p></details>
 <details><summary>Where do my documents and checks go?</summary><p>Shared files are held temporarily in browser storage and removed when received. Unclaimed shares expire after ten minutes and are cleared on the next app launch or share. Confirmed document printing sends the prepared pages directly to your USB printer. Reports exclude serial numbers and document contents; you choose whether to copy them.</p></details>
-</div><p class="app-version">Paperlane · PDF &amp; photo printing · v0.18<br><a href="./THIRD-PARTY.txt">Driver credits</a> · <a href="https://github.com/patelsaumy06-ctrl/paperlane-mobile-print">Source code</a></p></section>
+</div><p class="app-version">Paperlane · PDF &amp; photo printing · v0.19<br><a href="./THIRD-PARTY.txt">Driver credits</a> · <a href="https://github.com/patelsaumy06-ctrl/paperlane-mobile-print">Source code</a></p></section>
 <p id="message" class="message" role="status" aria-live="polite" hidden></p>
 </main>
 <div class="bottom-dock"><div id="action-bar" class="action-bar"><div class="action-meta"><span class="mini"><svg><use href="#i-print"/></svg></span><div><strong id="action-type"></strong><span id="action-hint"></span></div></div><button id="main-action" class="button primary wide"><span id="main-action-label">Choose a file</span><svg><use href="#i-next"/></svg></button></div></div>
 </div>
+<dialog id="photo-editor" aria-labelledby="photo-title">
+<div class="edit-header"><h2 id="photo-title">Edit photo</h2><button id="edit-reset">Reset photo</button></div>
+<p id="edit-name"></p>
+<div id="edit-stage"><div id="edit-frame"><canvas id="edit-view"></canvas>
+<div id="crop-box" data-grip="move" tabindex="0" aria-label="Move crop area with arrow keys" hidden>
+<button data-grip="nw" aria-label="Top left corner"></button><button data-grip="ne" aria-label="Top right corner"></button>
+<button data-grip="sw" aria-label="Bottom left corner"></button><button data-grip="se" aria-label="Bottom right corner"></button>
+</div></div></div>
+<p id="edit-tip"></p>
+<div class="edit-tools"><button id="crop-toggle" aria-pressed="false">Crop</button><button id="turn-left" aria-label="Rotate left 90 degrees">↶ Left</button><button id="turn-right" aria-label="Rotate right 90 degrees">↷ Right</button></div>
+<div id="edit-adjust">
+<label for="photo-scale">Print size <output id="size-label" for="photo-scale"></output></label>
+<input id="photo-scale" type="range" min="10" max="150" step="1">
+<label for="photo-brightness">Brightness <output id="light-label" for="photo-brightness"></output></label>
+<input id="photo-brightness" type="range" min="20" max="200" step="1">
+</div>
+<div class="edit-actions"><button class="button secondary" id="edit-cancel">Cancel</button><button class="button primary" id="edit-save">Apply edits</button></div>
+</dialog>
 <dialog id="install-guide" aria-labelledby="install-title"><h2 id="install-title">Install Paperlane</h2><p>In Android Chrome, open the three-dot menu and choose <strong>Add to Home screen</strong>, then <strong>Install</strong>.</p><p>Stay online until the status says <strong>Ready offline</strong>. The first download saves about 11 MB of app files and printer drivers. Your documents stay on your phone.</p><form method="dialog"><button class="button primary wide">Got it</button></form></dialog>
 <dialog id="test-dialog" aria-labelledby="test-title"><span class="sheet-handle"></span><h2 id="test-title">Print one test page?</h2><p id="review-summary"></p><p id="review-description"></p><p>Load plain A4 paper and keep the printer connected. After sending, check the printed pages. USB transfer completion does not confirm paper output.</p><div class="dialog-actions"><button id="confirm-test" class="button primary">Print one test page</button><button id="cancel-test" class="button secondary">Not now</button></div></dialog></body></html>

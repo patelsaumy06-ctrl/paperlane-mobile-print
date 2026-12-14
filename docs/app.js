@@ -1,3 +1,4 @@
+import {editPhoto} from './editor.mjs';
 import {identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs?v=10';
 import {inspectHomePrinter,sendHomeJob} from './ipp-usb.mjs?v=10';
 import {prepareHomePage,buildHomeJob} from './home-job.mjs';
@@ -9,11 +10,11 @@ import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
 import {sendTestJob} from './usb-print.mjs?v=10';
 import {layoutPlan,paintSheet} from './layout.mjs';
 import {assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
-import {thumbnailGrid} from './thumbnails.mjs';
-import {openBatch} from './batch.mjs?v=18';
+import {thumbnailGrid} from './thumbnails.mjs?v=19';
+import {openBatch} from './batch.mjs?v=19';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='18'){fresh.searchParams.set('v','18');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='19'){fresh.searchParams.set('v','19');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
@@ -84,6 +85,11 @@ if(!document.getElementById('choose-printer')){
   refreshPlan();
   if(queuedShare&&!busy&&!loading&&!receiving&&!$('test-dialog').open)queueMicrotask(openQueuedShare);
   const batch=source?.items.length>1;
+  const photo=source?.at(previewPage);
+  $('edit-photo').hidden=mode!=='usb'||!photo||photo.file.type==='application/pdf';
+  $('edit-photo').disabled=busy||loading;
+  $('edit-photo').textContent=photo?.edits?'Edit photo · adjusted':'Edit photo';
+  $('open-file').textContent=photo?.edits?'Open original photo':'Open full document';
   $('batch-list').hidden=!batch;
   thumbs.update(batch?source.at(previewPage):null,busy||loading);
   $('batch-file').disabled=busy||loading;
@@ -214,7 +220,7 @@ if(!document.getElementById('choose-printer')){
    const opts=settings();
    if(layoutError)throw Error(layoutError);
    const plan=viewPlan,slots=plan?.layouts[sheetIndex];
-   if(mode==='phone')await source.paint(previewPage,canvas,{...opts,signal:local.signal,margin:15});
+   if(mode==='phone')await source.paint(previewPage,canvas,{...opts,signal:local.signal,margin:15,original:true});
    else{
     const sheet=slots||layoutPlan(source,String(previewPage),1,layoutOptions()).layouts[0];
     await paintSheet(source,sheet,canvas,{...opts,kind:plan?.kind||'1',signal:local.signal});
@@ -230,6 +236,29 @@ if(!document.getElementById('choose-printer')){
    }
   }catch(e){if(!local.signal.aborted&&version===previewVersion)$('preview-note').textContent='Preview unavailable: '+e.message;}
  }
+ $('edit-photo').addEventListener('click',async()=>{
+  if(!source||busy||loading||mode!=='usb')return;
+  const item=source.at(previewPage);
+  if(item.file.type==='application/pdf')return;
+  loading=true;previewController?.abort();update();
+  try{
+   const slot=viewPlan?.layouts[0][0]||{w:210-Number($('margin-left').value)-Number($('margin-right').value),
+    h:297-Number($('margin-top').value)-Number($('margin-bottom').value)};
+   const image=await source.sample(item);
+   const edits=await editPhoto(item,image,slot.w>0&&slot.h>0?slot:{w:200,h:287},settings().rotation,viewPlan?.kind==='passport');
+   if(edits){
+    prepared=null;
+    const unchanged=edits.rotation===0&&edits.scale===100&&edits.brightness===100&&edits.crop.join(',')==='0,0,1,1';
+    item.edits=unchanged?undefined:edits;
+    if(source.items.length>1){
+     await thumbs.capture(item,{paint:(_,canvas,opts)=>source.paint(item.first,canvas,opts)});
+     thumbs.render(source.items);
+    }
+    message('');
+   }
+  }catch(error){message(error.message||'Unable to edit this photo.',true);}
+  finally{loading=false;preview();}
+ });
  $('choose-printer').addEventListener('click', async () => {
   busy = true; update(); message('');
   let device;
@@ -382,7 +411,7 @@ if(!document.getElementById('choose-printer')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.18','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.19','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Format: '+(printer.capabilities?.format || printer.language),
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',
