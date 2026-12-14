@@ -7,12 +7,13 @@ import {makeColorJob} from './color-job.mjs';
 import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
 import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
 import {sendTestJob} from './usb-print.mjs?v=10';
-import {jobPlan,assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
+import {layoutPlan,paintSheet} from './layout.mjs';
+import {assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
 import {thumbnailGrid} from './thumbnails.mjs';
-import {openBatch} from './batch.mjs?v=17';
+import {openBatch} from './batch.mjs?v=18';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='17'){fresh.searchParams.set('v','17');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='18'){fresh.searchParams.set('v','18');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
@@ -44,7 +45,43 @@ if(!document.getElementById('choose-printer')){
  window.addEventListener('pageshow',()=>{if(location.hash.startsWith('#share='))route();});
  function message(text,error=false){$('message').textContent=text;$('message').classList.toggle('error',error);$('message').hidden=!text;}
  function settings(){return {rotation:Number($('rotation').value),quality:$('quality').value};}
+ const edges=['top','right','bottom','left'].map(edge=>'margin-'+edge);
+ let sheetIndex=0,viewPlan=null,layoutError='';
+ function layoutOptions(){
+  return {kind:$('layout').value||'1',fill:$('fill-sheet').checked,margins:edges.map(id=>Number($(id).value)),
+   repeat:Number($('passport-repeat').value),size:$('passport-size').value};
+ }
+ function planJob(){return layoutPlan(source,$('page-range').value,Number($('copies').value),layoutOptions());}
+ function resetLayout(){
+  $('fill-sheet').checked=false;$('layout').value='1';$('passport-size').value='35x45';$('passport-repeat').value='6';
+  for(const id of edges)$(id).value='5';
+  sheetIndex=0;
+ }
+ function refreshPlan(){
+  viewPlan=null;layoutError='';
+  $('smart-layout').hidden=mode!=='usb';
+  if(!source)return;
+  const {kind,margins}=layoutOptions();
+  $('fill-option').hidden=!(source.count===1&&source.items[0].file.type!=='application/pdf'&&['2','4','6','9'].includes(kind));
+  $('passport-settings').hidden=kind!=='passport';
+  $('margin-summary').textContent=(new Set(margins).size===1?margins[0]:margins.join(' / '))+' mm';
+  $('layout-hint').textContent=kind==='passport'?'Photos only. Center crop with cut lines. Check the required size and framing before printing.':
+   kind==='id'?'Place a tightly cropped front first, then the back. Each pair fits two 85.6 × 54 mm frames on one sheet.':
+   kind==='1'?'Fit each page inside the margins.':'Fill rows from left to right with a 3 mm gap. Photos and PDF pages fit without cropping.';
+  if(mode!=='usb'){$('plan-summary').textContent='System print opens the original file.';return;}
+  try{
+   const plan=planJob();
+   $('plan-summary').textContent=plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+' · '+plan.label+' · one-sided';
+   if(kind!=='1'){
+    viewPlan=plan;
+    if(!plan.layouts[sheetIndex]?.some(slot=>slot.page===previewPage)){
+     sheetIndex=Math.max(0,plan.layouts.findIndex(slots=>slots.some(slot=>slot.page===previewPage)));
+    }
+   }
+  }catch(e){layoutError=e.message;$('plan-summary').textContent=layoutError;}
+ }
  function update(){
+  refreshPlan();
   if(queuedShare&&!busy&&!loading&&!receiving&&!$('test-dialog').open)queueMicrotask(openQueuedShare);
   const batch=source?.items.length>1;
   $('batch-list').hidden=!batch;
@@ -75,19 +112,20 @@ if(!document.getElementById('choose-printer')){
   $('document-badge').textContent=loading?'OPENING':source?source.count+' PAGE'+(source.count===1?'':'S'):'UP TO 20 FILES';
   $('phone-options').hidden=mode!=='phone';$('usb-options').hidden=mode!=='usb';
   for(const route of ['phone','usb']){$(route+'-mode').classList.toggle('active',mode===route);$(route+'-mode').setAttribute('aria-pressed',mode===route);$(route+'-mode').disabled=busy||loading||(route==='phone'&&batch);}
-  for(const id of ['choose-files','choose-photos','choose-camera','remove-file','page-range','copies','rotation','quality'])$(id).disabled=busy||loading;
-  $('preview-prev').disabled=busy||loading||previewPage<=1;$('preview-next').disabled=busy||loading||previewPage>=(source?.count||1);
-  $('preview-position').textContent=source?'Page '+previewPage+' of '+source.count:'Opening…';
+  for(const id of ['layout','fill-sheet','passport-repeat','passport-size','reset-margins',...edges,'choose-files','choose-photos','choose-camera','remove-file','page-range','copies','rotation','quality'])$(id).disabled=busy||loading;
+  const pos=viewPlan?sheetIndex+1:previewPage,total=viewPlan?viewPlan.layouts.length:source?.count;
+  $('preview-prev').disabled=busy||loading||pos<=1||!!layoutError;
+  $('preview-next').disabled=busy||loading||pos>=(total||1)||!!layoutError;
+  $('preview-position').textContent=source?(viewPlan?'Sheet ':'Page ')+pos+' of '+total:'Opening…';
   $('device-print').disabled=!selected||busy||loading;
   let canShare=false;try{canShare=!batch&&!!selected&&!!navigator.canShare?.({files:[selected]});}catch{}
   $('share-file').hidden=!canShare;$('share-file').disabled=busy||loading;
   $('connect-usb').disabled=busy||loading||!usbAvailable;$('print-test').disabled=busy||loading||!usbAvailable||!usbDevice;
-  $('main-action').disabled=busy||loading||!!(source&&mode==='usb'&&!usbAvailable);
-  $('main-action-label').textContent=busy?'Working…':loading?'Opening document…':!source?'Choose files':mode==='usb'&&!usbAvailable?'Open in Android Chrome':mode==='phone'?'Open document to print':!usbDevice?'Select USB printer':'Review & print';
+  $('main-action').disabled=busy||loading||!!(source&&mode==='usb'&&(!usbAvailable||(usbDevice&&layoutError)));
+  $('main-action-label').textContent=busy?'Working…':loading?'Opening document…':!source?'Choose files':mode==='usb'&&!usbAvailable?'Open in Android Chrome':mode==='phone'?'Open document to print':!usbDevice?'Select USB printer':layoutError?'Check print settings':'Review & print';
   $('action-hint').textContent=busy?'Keep this page open':!source?'Choose files to get started':mode==='phone'?selected.name:!usbDevice?'Select a printer to continue':'A4 · '+outputLabel()+' · '+printer.name;
   $('action-type').textContent=mode==='usb'?'USB printing':'System printing';
   $('privacy-copy').textContent=mode==='usb'?'Files are processed locally on your device.':'Your file stays here until you open or share it.';
-  if(source){try{if($('page-range').value==='none')throw Error('Select pages to print.');const plan=jobPlan($('page-range').value,source.count,$('copies').value);$('plan-summary').textContent=plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+' · fit whole page · one-sided';}catch(e){$('plan-summary').textContent=e.message;}}
  }
  function renderHistory(){
   $('activity-empty').hidden=!!history.length;$('usb-history').hidden=!history.length;
@@ -152,10 +190,10 @@ if(!document.getElementById('choose-printer')){
    });
    renderSelection();
    const batch=source.items.length>1;
-   previewPage=1;$('page-range').value=!batch&&source.count>20?'1-20':'all';
+   resetLayout();previewPage=1;$('page-range').value=!batch&&source.count>20?'1-20':'all';
    $('copies').value='1';$('rotation').value='0';
    $('quality').value=source.items.every(item=>item.file.type==='application/pdf')?'text':'photo';
-   message(batch&&source.count>20?'This batch has '+source.count+' pages. Select up to 20 sheets per job.':'');
+   message(batch&&source.count>20?'This batch has '+source.count+' pages. Select up to 20 source pages per job.':'');
   }catch(e){await clearFile();message(e.message||'Could not open these files.',true);}
   finally{loading=false;update();}
   if(source)await preview();
@@ -173,13 +211,23 @@ if(!document.getElementById('choose-printer')){
   const canvas=document.createElement('canvas');canvas.width=608;canvas.height=864;canvas.setAttribute('aria-label','A4 '+outputLabel()+' print layout, page '+previewPage);
   $('preview').replaceChildren();$('preview-note').textContent='Preparing preview…';update();
   try{
-   const opts=settings();await source.paint(previewPage,canvas,{...opts,signal:local.signal,margin:15});
+   const opts=settings();
+   if(layoutError)throw Error(layoutError);
+   const plan=viewPlan,slots=plan?.layouts[sheetIndex];
+   if(mode==='phone')await source.paint(previewPage,canvas,{...opts,signal:local.signal,margin:15});
+   else{
+    const sheet=slots||layoutPlan(source,String(previewPage),1,layoutOptions()).layouts[0];
+    await paintSheet(source,sheet,canvas,{...opts,kind:plan?.kind||'1',signal:local.signal});
+   }
    if (usbDevice && (!printer.color || $('output-color').value === 'gray')) {
    const context=canvas.getContext('2d'),data=context.getImageData(0,0,608,864);
    for(let y=0;y<864;y++)for(let x=0;x<608;x++){const i=(y*608+x)*4,v=printer.color ? Math.round(.2126*data.data[i]+.7152*data.data[i+1]+.0722*data.data[i+2]) : blackPixel(data.data[i],data.data[i+1],data.data[i+2],data.data[i+3],x,y,opts.quality)?0:255;data.data[i]=data.data[i+1]=data.data[i+2]=v;data.data[i+3]=255;}
    context.putImageData(data,0,0);
    }
-   if(version===previewVersion){$('preview').replaceChildren(canvas);$('preview-note').textContent='A4 layout preview · printed detail may differ at full resolution';}
+   if(version===previewVersion){
+    $('preview').replaceChildren(canvas);
+    $('preview-note').textContent=plan?plan.label+' · Source pages '+[...new Set(slots.map(slot=>slot.page))].join(', '):'A4 layout preview · printed detail may differ at full resolution';
+   }
   }catch(e){if(!local.signal.aborted&&version===previewVersion)$('preview-note').textContent='Preview unavailable: '+e.message;}
  }
  $('choose-printer').addEventListener('click', async () => {
@@ -208,11 +256,29 @@ if(!document.getElementById('choose-printer')){
   } finally { busy = false; update(); preview(); }
  });
  $('output-color').addEventListener('change', () => { prepared=null; update(); preview(); });
- $('preview-prev').addEventListener('click',()=>{previewPage--;preview();});
- $('preview-next').addEventListener('click',()=>{previewPage++;preview();});
- for(const id of ['page-range','copies'])$(id).addEventListener('input',()=>{prepared=null;update();});
+ function navigate(step){
+  if(viewPlan){sheetIndex+=step;previewPage=viewPlan.layouts[sheetIndex][0].page;}
+  else previewPage+=step;
+  preview();
+ }
+ $('preview-prev').addEventListener('click',()=>navigate(-1));
+ $('preview-next').addEventListener('click',()=>navigate(1));
+ function layoutChanged(){
+  prepared=null;sheetIndex=0;
+  if(source&&$('layout').value!=='1'){
+   try{
+    const plan=planJob();
+    if(!plan.pages.includes(previewPage))previewPage=plan.pages[0];
+   }catch{}
+  }
+  preview();
+ }
+ for(const id of ['page-range','passport-repeat',...edges])$(id).addEventListener('input',layoutChanged);
+ for(const id of ['layout','passport-size','fill-sheet'])$(id).addEventListener('change',layoutChanged);
+ $('copies').addEventListener('change',()=>{prepared=null;preview();});
+ $('reset-margins').addEventListener('click',()=>{for(const id of edges)$(id).value='5';layoutChanged();});
  for(const id of ['rotation','quality'])$(id).addEventListener('change',()=>{prepared=null;preview();});
- for(const route of ['phone','usb'])$(route+'-mode').addEventListener('click',()=>{mode=route;message('');update();});
+ for(const route of ['phone','usb'])$(route+'-mode').addEventListener('click',()=>{mode=route;message('');update();preview();});
  $('device-print').addEventListener('click',()=>{if(objectUrl)window.open(objectUrl,'_blank','noopener');});
  $('share-file').addEventListener('click',async()=>{try{await navigator.share({files:[selected],title:selected.name});}catch(e){if(e.name!=='AbortError')message('Sharing is unavailable. Use Open full document.',true);}});
  function colorPage(canvas,sheets,signal){
@@ -226,15 +292,15 @@ if(!document.getElementById('choose-printer')){
  }
  async function prepareDocument(){
   if(busy||loading||!source||!usbDevice)return;
-  let plan;try{plan=jobPlan($('page-range').value,source.count,$('copies').value);}catch(e){return message(e.message,true);}
+  let plan;try{plan=planJob();}catch(e){return message(e.message,true);}
   busy=true;controller=new AbortController();$('stop-test').hidden=false;prepared=null;previewController?.abort();update();
   const canvas=document.createElement('canvas');canvas.width=printer.color ? 1240 : PAGE.width/2;canvas.height=printer.color ? 1754 : PAGE.height/2;
   const parts=[],opts=settings();let total=0;
   try{
-   for(let index=0;index<plan.pages.length;index++){
+   for(let index=0;index<plan.layouts.length;index++){
     if(controller.signal.aborted)throw new DOMException('Preparation stopped','AbortError');
-    message('Preparing page '+plan.pages[index]+' ('+(index+1)+' of '+plan.pages.length+') on your phone…');
-    await source.paint(plan.pages[index],canvas,{...opts,signal:controller.signal,margin:printer.color ? 31 : 60});
+    message('Preparing A4 sheet '+(index+1)+' of '+plan.layouts.length+' on your phone…');
+    await paintSheet(source,plan.layouts[index],canvas,{...opts,kind:plan.kind,signal:controller.signal,samsung:!printer.color});
     if (printer.color) {
      const page = await colorPage(canvas,plan.sheets,controller.signal);
      controller.signal.throwIfAborted();
@@ -257,7 +323,7 @@ if(!document.getElementById('choose-printer')){
    prepared={bytes,plan,name:$('file-name').textContent,type:'document'};
    $('test-title').textContent='Print '+plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+'?';
    $('review-summary').textContent=prepared.name+' · pages '+plan.pages.join(', ')+' · '+plan.copies+' cop'+(plan.copies===1?'y':'ies');
-   $('review-description').textContent=outputLabel()+' · fit whole page · one-sided · '+(opts.rotation?'rotated '+opts.rotation+'°':'no extra rotation')+'. Printer: '+printer.name+'.'+(printer.inkjet?' Experimental driver. Try a single test page first.':'');
+   $('review-description').textContent=outputLabel()+' · '+plan.label+' · margins '+plan.margins.join('/')+' mm · one-sided · '+(opts.rotation?'rotated '+opts.rotation+'°':'no extra rotation')+'. Printer: '+printer.name+'.'+(printer.inkjet?' Experimental driver. Try a single test page first.':'');
    $('confirm-test').textContent='Print '+plan.sheets+' sheet'+(plan.sheets===1?'':'s');message('');$('test-dialog').showModal();
   }catch(e){prepared=null;message(e.name==='AbortError'?'Preparation stopped. Nothing was sent.':e.message,true);}
   finally{canvas.width=canvas.height=1;controller=null;busy=false;$('stop-test').hidden=true;update();}
@@ -316,7 +382,7 @@ if(!document.getElementById('choose-printer')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.17','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.18','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Format: '+(printer.capabilities?.format || printer.language),
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',

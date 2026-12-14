@@ -164,3 +164,16 @@ dialog::backdrop{background:#0e193e75;backdrop-filter:blur(4px)}
 .file-thumb.moving{opacity:.45}
 .file-thumb.drop-target{background:#e1ebff;border:2px dashed var(--blue)}
 .thumb-ghost{position:fixed;top:0;left:0;width:90px;height:128px;z-index:9999;pointer-events:none;background:white;opacity:.85;border-radius:6px;box-shadow:0 5px 20px #13255b55;outline:2px solid var(--blue)}
+
+#smart-layout{margin:18px 0 12px;padding:0 13px 4px;background:#f5f8ff;border:1px solid #e1e8fb;border-radius:14px}
+#passport-settings,.margin-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.margin-fields label{margin:0;font-size:13px}
+.margin-fields input{margin-top:4px;font-size:16px}
+#margin-panel summary{font-size:14px;color:var(--blue)}
+#margin-summary{font-weight:400;color:var(--muted);margin-left:5px}
+#reset-margins{background:transparent;color:var(--blue);font-size:14px;padding:4px}
+#layout-hint{font-size:13px}
+#preview-note{overflow-wrap:anywhere}
+
+#fill-option{display:flex;align-items:center;gap:9px;min-height:44px;margin:4px 0}
+#fill-sheet{width:20px;height:20px;accent-color:var(--blue)}

@@ -240,6 +240,15 @@ test('print screen checks the selected device, waits for confirmation and clears
   await byId('confirm-test').click();
   assert.equal(d.requests.length,3);
   assert.ok(d.requests[2].includes('/Count 2'));
+  byId('layout').value='2';
+  byId('layout').listeners.change();
+  byId('main-action').click();
+  await waitFor(()=>byId('test-dialog').open);
+  assert.match(byId('test-title').textContent,/Print 1 A4 sheet/);
+  assert.equal(d.requests.length,3);
+  await byId('confirm-test').click();
+  assert.equal(d.requests.length,4);
+  assert.ok(d.requests[3].includes('/Count 1'));
   await byId('remove-file').click();
   selected={vendorId:0x04b8,productName:'Legacy inkjet',configurations:[]};
   await byId('choose-printer').click();

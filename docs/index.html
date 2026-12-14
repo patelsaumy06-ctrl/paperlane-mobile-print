@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f7fc"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="Your pocket print desk. Choose a document or photo, preview it, and print from your phone.">
-<title>Paperlane · Your pocket print desk</title><link rel="icon" href="./icon.svg?v=11" type="image/svg+xml"><link rel="stylesheet" href="./style.css?v=17"><script src="./app.js?v=17" type="module"></script>
+<title>Paperlane · Your pocket print desk</title><link rel="icon" href="./icon.svg?v=11" type="image/svg+xml"><link rel="stylesheet" href="./style.css?v=18"><script src="./app.js?v=18" type="module"></script>
 <link rel="manifest" href="./manifest.webmanifest"><script type="module" src="./install.js"></script>
 </head>
 <body>
@@ -36,11 +36,26 @@
 <button id="batch-up" type="button">↑ Move up</button>
 <button id="batch-down" type="button">↓ Move down</button>
 <button id="batch-remove" type="button">Remove</button>
-</div><p class="muted compact" id="batch-status" role="status"></p></div><details class="preview-disclosure" open><summary>Document preview</summary><div id="preview" class="preview"></div><div class="preview-controls"><button id="preview-prev" class="button secondary" type="button">Previous</button><span id="preview-position">Page 1</span><button id="preview-next" class="button secondary" type="button">Next</button></div><p id="preview-note" class="muted"></p></details><a id="open-file" class="open-document" target="_blank" rel="noopener">Open full document</a></div>
+</div><p class="muted compact" id="batch-status" role="status"></p></div>
+<section id="smart-layout" aria-label="Smart print layout">
+<label for="layout">Smart print layout · A4</label>
+<select id="layout">
+<option value="1">Full page</option><option value="2">2 per sheet · 1 × 2</option>
+<option value="4">4 per sheet · 2 × 2</option><option value="6">6 per sheet · 2 × 3</option>
+<option value="9">9 per sheet · 3 × 3</option><option value="passport">Passport photos</option>
+<option value="id">ID card · front and back</option></select>
+<label id="fill-option" hidden><input type="checkbox" id="fill-sheet"> Repeat this photo in every slot</label>
+<div id="passport-settings" hidden>
+<div><label for="passport-size">Size in mm</label><select id="passport-size"><option value="35x45">35 × 45</option><option value="51x51">51 × 51</option><option value="25x35">25 × 35</option></select></div>
+<div><label for="passport-repeat">Prints per photo</label><input id="passport-repeat" type="number" inputmode="numeric" min="1" max="20" value="6"></div>
+</div>
+<p class="muted compact" id="layout-hint"></p>
+<details id="margin-panel"><summary>Margins <span id="margin-summary"></span></summary><div class="margin-fields"><label>Top<input type="number" inputmode="decimal" min="5" max="60" step="0.5" id="margin-top" value="5"></label><label>Right<input type="number" inputmode="decimal" min="5" max="60" step="0.5" id="margin-right" value="5"></label><label>Bottom<input type="number" inputmode="decimal" min="5" max="60" step="0.5" id="margin-bottom" value="5"></label><label>Left<input type="number" inputmode="decimal" min="5" max="60" step="0.5" id="margin-left" value="5"></label></div><p class="muted compact">5–60 mm on each edge. Increase margins if your printer clips the edges.</p><button type="button" id="reset-margins">Reset to 5 mm</button></details>
+</section><details class="preview-disclosure" open><summary>A4 print preview</summary><div id="preview" class="preview"></div><div class="preview-controls"><button id="preview-prev" class="button secondary" type="button">Previous</button><span id="preview-position">Page 1</span><button id="preview-next" class="button secondary" type="button">Next</button></div><p id="preview-note" role="status" class="muted"></p></details><a id="open-file" class="open-document" target="_blank" rel="noopener">Open full document</a></div>
 </section>
 <section id="document-settings" class="card" hidden aria-labelledby="settings-title"><h2 id="settings-title">Print settings</h2>
-<label for="page-range">Pages</label><input id="page-range" value="all" placeholder="all or 1-3, 5" autocomplete="off" spellcheck="false"><p class="muted compact">Up to 20 sheets per job, including copies.</p>
-<div class="settings-grid"><div><label for="copies">Copies</label><select id="copies"><option value="1">1 copy</option><option value="2">2 copies</option><option value="3">3 copies</option></select></div>
+<label for="page-range">Source pages</label><input id="page-range" value="all" placeholder="all or 1-3, 5" autocomplete="off" spellcheck="false"><p class="muted compact">Choose up to 20 source pages. Maximum 20 sheets including copies.</p>
+<div class="settings-grid"><div><label for="copies">Set copies</label><select id="copies"><option value="1">1 copy</option><option value="2">2 copies</option><option value="3">3 copies</option></select></div>
 <div><label for="rotation">Rotate page</label><select id="rotation"><option value="0">No rotation</option><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">90° anticlockwise</option></select></div>
 <div id="mono-options"><label for="quality">Black &amp; white</label><select id="quality"><option value="text">Text — crisp edges</option><option value="photo">Photo — grey tones</option></select></div></div>
 <p id="plan-summary" class="muted"></p></section>
@@ -66,11 +81,12 @@
 <details><summary>Which other color printers can I use?</summary><p>Use Select USB printer with one of these models:</p><ul><li>HP Color LaserJet Enterprise M553n, M553dn or M553x</li><li>Canon Color imageCLASS LBP654Cdw or LBP664Cdw</li><li>Epson WorkForce Pro WF-C5790</li><li>Brother HL-L8260CDW, HL-L8360CDW or HL-L9310CDW</li></ul><p>Choose Color or Grayscale, then Print a test page. These profiles require a standard USB printer interface. Color output on these models awaits a physical test.</p></details>
 <details><summary>Why does USB access need permission?</summary><p>Chrome asks you to select the printer before a website can open it. The website must use HTTPS and your phone must support USB host/OTG. No desktop companion or separate printing app is used for this check.</p></details>
 <details><summary>The printer is missing from the list</summary><p>Check that the printer is powered on, the cable supports data and the phone supports OTG. Some phones have an OTG setting. Open the site directly in Android Chrome instead of an in-app browser. The chooser lists USB printer-class devices; a device using a different interface may not appear.</p></details>
+<details><summary>How do I fit several photos on A4?</summary><p>Choose USB cable, select your files and pick a Smart print layout. Drag thumbnails to arrange the photos. With one photo you can fill every slot with the same image. Source pages picks the input pages. Set copies repeats the entire layout.</p><p>For ID cards, crop each side to the card edges before importing, then select the front followed by the back. Passport photos use a centered crop. Check the framing and measure a test print before making more copies. Printer scaling can affect dimensions.</p></details>
 <details><summary>How do I print my own document?</summary><p>Choose Files, Photos or Camera. Select pages and copies, rotate if needed, and choose Text or Photo mode. Review &amp; print prepares the job locally. Your document is sent only after you confirm. All output fits portrait A4, one-sided. Select a supported color USB printer to enable Color or Grayscale. Landscape source pages can be rotated using the preview.</p></details>
 <details><summary>What does System print do?</summary><p>It opens your selected file for your phone’s existing print service. It does not add a Samsung USB driver. This option is for printers your phone already supports, such as compatible Wi-Fi printers.</p></details>
 <details><summary>Which documents can I select?</summary><p>Select up to 20 PDFs, JPGs or PNGs for USB printing, up to 20 MB each and 50 MB total. Export Word to PDF or HEIC photos to JPG/PNG first. Camera captures a photo where supported; scanning and automatic cropping are not included.</p></details>
 <details><summary>Where do my documents and checks go?</summary><p>Shared files are held temporarily in browser storage and removed when received. Unclaimed shares expire after ten minutes and are cleared on the next app launch or share. Confirmed document printing sends the prepared pages directly to your USB printer. Reports exclude serial numbers and document contents; you choose whether to copy them.</p></details>
-</div><p class="app-version">Paperlane · PDF &amp; photo printing · v0.17<br><a href="./THIRD-PARTY.txt">Driver credits</a> · <a href="https://github.com/patelsaumy06-ctrl/paperlane-mobile-print">Source code</a></p></section>
+</div><p class="app-version">Paperlane · PDF &amp; photo printing · v0.18<br><a href="./THIRD-PARTY.txt">Driver credits</a> · <a href="https://github.com/patelsaumy06-ctrl/paperlane-mobile-print">Source code</a></p></section>
 <p id="message" class="message" role="status" aria-live="polite" hidden></p>
 </main>
 <div class="bottom-dock"><div id="action-bar" class="action-bar"><div class="action-meta"><span class="mini"><svg><use href="#i-print"/></svg></span><div><strong id="action-type"></strong><span id="action-hint"></span></div></div><button id="main-action" class="button primary wide"><span id="main-action-label">Choose a file</span><svg><use href="#i-next"/></svg></button></div></div>

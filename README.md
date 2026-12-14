@@ -1,5 +1,5 @@
 # Paperlane mobile
-Version 0.17.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.18.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
@@ -71,4 +71,8 @@ Run **npm run offline** after every change under docs/ and commit the generated 
 ## Android sharing
 After installation, share up to 20 downloaded PDFs, JPEGs and PNGs (20 MB each, 50 MB total) from WhatsApp, Gallery or Files using the Android Share menu. Pick Paperlane and check the preview before selecting a USB printer. Sharing alone never prints. If an older installation lacks the share target, close all Paperlane windows, reopen online to update and reinstall if necessary.
 
-For USB printing, select multiple files in Files or Gallery and share to Paperlane, or use Choose files. Each thumbnail shows a photo or the first page of a PDF. Tap to preview, drag its dotted handle to reorder, or use Move up, Move down or Remove. PDFs move as a unit. Custom page selections follow their files. Pages run continuously across files, one sheet per photo. Each job allows up to 20 sheets including copies and 32 MB of encoded print data. For larger jobs choose smaller page ranges. System printing handles a single file.
+For USB printing, select multiple files in Files or Gallery and share to Paperlane, or use Choose files. Each thumbnail shows a photo or the first page of a PDF. Tap to preview, drag its dotted handle to reorder, or use Move up, Move down or Remove. PDFs move as a unit. Custom page selections follow their files. Pages run continuously across files, one sheet per photo by default. Each job allows up to 20 sheets including copies and 32 MB of encoded print data. For larger jobs choose smaller page ranges. System printing handles a single file.
+
+## Offline smart layouts
+USB jobs can fit 2, 4, 6 or 9 source pages on A4, or repeat a single photo across the grid.
+Each edge has an independent 5–60 mm margin. Passport mode center-crops photos to 35 × 45, 51 × 51 or 25 × 35 mm and makes 1–20 prints per photo. ID mode places each pair in stacked 85.6 × 54 mm frames. Use tightly cropped front and back images, in that order. Check a physical sample for scaling and framing. The app does not validate official photo requirements.

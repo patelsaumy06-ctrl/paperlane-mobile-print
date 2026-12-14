@@ -1,5 +1,5 @@
 # Mobile-only architecture
-Version 0.17.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
+Version 0.18.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
 
 ## Document pipeline
 File validation → local PDF.js or ImageBitmap rendering → preview and USB selection → page and copy validation → sequential rasterization → encoding for the selected printer → review → confirmed USB transfer.
@@ -31,3 +31,5 @@ A relative manifest and service worker support the project path on GitHub Pages.
 
 ## Share target
 The installed PWA receives an ordered list of PDFs, JPEGs and PNGs via a multipart POST to the scoped receive route. The worker copies the bytes into a short-lived IndexedDB entry before redirecting with a random URL fragment. The preview claims and deletes the entry in one transaction. Entries expire after ten minutes and are pruned on the next launch or share. Restricted-storage fallback retains the selection in worker memory for up to one minute. Startup, fragment changes and page restoration all use the same claim path and manual validation. The web manifest is refreshed from the network when available, with an offline fallback.
+
+The USB preview and job preparation share layout.mjs. Source page ranges are applied before arranging slots in millimetres on A4. Each composed sheet is encoded once and copies are collated by the existing drivers. Single-photo repeats reuse one rendered tile. System printing opens the original file.

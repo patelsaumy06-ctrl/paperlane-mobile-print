@@ -25,10 +25,11 @@ export async function openDocument(file){
  }
  let bitmap=await createImageBitmap(file);
  if(bitmap.width*bitmap.height>40_000_000){bitmap.close();throw Error('This image is too large. Resize it below 40 megapixels.');}
- return {count:1,async close(){bitmap.close();},async paint(number,canvas,{rotation=0,signal,margin=0}={}){
+ return {count:1,async close(){bitmap.close();},async paint(number,canvas,{rotation=0,signal,margin=0,cover=false}={}){
   check(signal);const context=canvas.getContext('2d',{willReadFrequently:true});
   const swapped=rotation%180!==0,box=fitRect(swapped?bitmap.height:bitmap.width,swapped?bitmap.width:bitmap.height,canvas.width,canvas.height,margin);
   context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+  if(cover)box.scale=Math.max(canvas.width/(swapped?bitmap.height:bitmap.width),canvas.height/(swapped?bitmap.width:bitmap.height));
   context.save();context.translate(canvas.width/2,canvas.height/2);context.rotate(rotation*Math.PI/180);
   context.drawImage(bitmap,-bitmap.width*box.scale/2,-bitmap.height*box.scale/2,bitmap.width*box.scale,bitmap.height*box.scale);context.restore();
  }};
