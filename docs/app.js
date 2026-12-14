@@ -8,10 +8,10 @@ import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
 import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
 import {sendTestJob} from './usb-print.mjs?v=10';
 import {jobPlan,assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
-import {openBatch} from './batch.mjs';
+import {openBatch} from './batch.mjs?v=16';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
- if(fresh.searchParams.get('v')!=='15'){fresh.searchParams.set('v','15');location.replace(fresh.href);}
+ if(fresh.searchParams.get('v')!=='16'){fresh.searchParams.set('v','16');location.replace(fresh.href);}
  else{document.body.prepend(Object.assign(document.createElement('p'),{textContent:'Please close this tab and reopen Paperlane to refresh it.'}));}
 }else{
  const $=id=>document.getElementById(id);
@@ -42,8 +42,17 @@ if(!document.getElementById('choose-printer')){
   const batch=source?.items.length>1;
   $('batch-list').hidden=!batch;
   $('batch-file').disabled=busy||loading;
-  if(batch)$('batch-file').value=String(source.at(previewPage).first);
+  if(batch){
+   const current=source.at(previewPage);
+   const index=source.items.indexOf(current);
+   $('batch-file').value=String(current.first);
+   $('batch-up').disabled=busy||loading||index===0;
+   $('batch-down').disabled=busy||loading||index===source.items.length-1;
+   $('batch-remove').disabled=busy||loading;
+   $('batch-status').textContent='File '+(index+1)+' of '+source.items.length+' · '+current.file.name;
+  }else $('batch-status').textContent='';
   $('open-file').hidden=!!batch;
+  $('remove-file').textContent=batch?'Clear all':'×';
   $('remove-file').setAttribute('aria-label',batch?'Remove all files':'Remove document');
   $('choose-printer').disabled = busy || loading || !usbAvailable;
   $('output-color').disabled = busy || loading;
@@ -70,7 +79,7 @@ if(!document.getElementById('choose-printer')){
   $('action-hint').textContent=busy?'Keep this page open':!source?'Choose files to get started':mode==='phone'?selected.name:!usbDevice?'Select a printer to continue':'A4 · '+outputLabel()+' · '+printer.name;
   $('action-type').textContent=mode==='usb'?'USB printing':'System printing';
   $('privacy-copy').textContent=mode==='usb'?'Files are processed locally on your device.':'Your file stays here until you open or share it.';
-  if(source){try{const plan=jobPlan($('page-range').value,source.count,$('copies').value);$('plan-summary').textContent=plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+' · fit whole page · one-sided';}catch(e){$('plan-summary').textContent=e.message;}}
+  if(source){try{if($('page-range').value==='none')throw Error('Select pages to print.');const plan=jobPlan($('page-range').value,source.count,$('copies').value);$('plan-summary').textContent=plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+' · fit whole page · one-sided';}catch(e){$('plan-summary').textContent=e.message;}}
  }
  function renderHistory(){
   $('activity-empty').hidden=!!history.length;$('usb-history').hidden=!history.length;
@@ -88,12 +97,7 @@ if(!document.getElementById('choose-printer')){
   $('batch-file').replaceChildren();$('open-file').removeAttribute?.('href');
   $('preview').replaceChildren();update();await old?.close();
  }
- async function chooseFiles(files){
-  if(!files.length||busy||loading)return;
-  loading=true;message('Opening on your phone…');update();
-  try{
-   await clearFile();
-   source=await openBatch(files);
+ function renderSelection(){
    const batch=source.items.length>1;
    selected=source.items[0].file;
    if(batch){
@@ -105,11 +109,36 @@ if(!document.getElementById('choose-printer')){
      return option;
     }));
    }else{
+    $('batch-file').replaceChildren();
     objectUrl=URL.createObjectURL(selected);$('open-file').href=objectUrl;
    }
-   $('file-name').textContent=batch?files.length+' files':selected.name;
+   $('file-name').textContent=batch?source.items.length+' files':selected.name;
    $('file-kind').textContent=batch?'USB':selected.type==='application/pdf'?'PDF':selected.type==='image/png'?'PNG':'JPG';
    $('file-size').textContent=Math.ceil(source.size/1024)+' KB · '+(batch?'Print together via USB':'stored on this phone');
+ }
+ function editSelection(action){
+  if(busy||loading||!source||source.items.length<2||$('test-dialog').open)return;
+  let edited;
+  try{edited=source.edit(previewPage,action,$('page-range').value);}
+  catch(error){message(error.message,true);return;}
+  prepared=null;
+  previewPage=edited.page;
+  $('page-range').value=edited.range;
+  renderSelection();
+  message(edited.range==='none'?'You removed all selected pages. Enter a new page range or choose all.':'',edited.range==='none');
+  preview();
+ }
+ for(const action of ['up','down','remove']){
+  $('batch-'+action).addEventListener('click',()=>editSelection(action));
+ }
+ async function chooseFiles(files){
+  if(!files.length||busy||loading)return;
+  loading=true;message('Opening on your phone…');update();
+  try{
+   await clearFile();
+   source=await openBatch(files);
+   renderSelection();
+   const batch=source.items.length>1;
    previewPage=1;$('page-range').value=!batch&&source.count>20?'1-20':'all';
    $('copies').value='1';$('rotation').value='0';
    $('quality').value=source.items.every(item=>item.file.type==='application/pdf')?'text':'photo';
@@ -274,7 +303,7 @@ if(!document.getElementById('choose-printer')){
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.15','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.16','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
     'Format: '+(printer.capabilities?.format || printer.language),
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',

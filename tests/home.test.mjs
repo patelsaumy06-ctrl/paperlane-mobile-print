@@ -226,9 +226,13 @@ test('print screen checks the selected device, waits for confirmation and clears
   assert.equal(d.requests.length,2);
   assert.ok(d.requests[1].includes('/DeviceRGB'));
   assert.ok(!d.requests[1].includes('private.jpg'));
-  byId('file').listeners.change({target:{files:[file,file]}});
-  await waitFor(()=>byId('file-name').textContent==='2 files'&&!byId('main-action').disabled);
+  byId('file').listeners.change({target:{files:[file,file,file]}});
+  await waitFor(()=>byId('file-name').textContent==='3 files'&&!byId('main-action').disabled);
   assert.equal(byId('phone-mode').disabled,true);
+  await byId('batch-down').click();
+  assert.equal(byId('batch-file').value,'2');
+  await byId('batch-remove').click();
+  assert.equal(byId('file-name').textContent,'2 files');
   byId('main-action').click();
   await waitFor(()=>byId('test-dialog').open);
   assert.match(byId('review-summary').textContent,/2 files .*pages 1, 2/);

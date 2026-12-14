@@ -139,3 +139,12 @@ dialog::backdrop{background:#0e193e75;backdrop-filter:blur(4px)}
 @media(max-width:365px){
  main,.bar{width:calc(100% - 22px)}.card{padding:13px}.mode-tab{font-size:13px}.source-grid button{padding:6px}
 }
+
+.batch-actions{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:6px;margin-top:8px}
+.batch-actions button{color:var(--blue);background:var(--pale);font-size:14px;padding:7px 3px;border-radius:10px}
+.batch-actions button:disabled{color:var(--muted);background:#f0f2f7}
+.batch-actions #batch-remove{color:#ad3341;background:#fff0f1}
+#batch-status{overflow-wrap:anywhere}
+#batch-file{min-width:0;max-width:100%;text-overflow:ellipsis}
+
+#remove-file[aria-label="Remove all files"]{font-size:13px;white-space:nowrap;padding:6px 9px}

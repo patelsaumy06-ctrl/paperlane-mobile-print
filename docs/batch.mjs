@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+import {parsePages} from './document-core.mjs?v=5';
 import {openDocument} from './document-render.mjs?v=14';
 
 async function identify(file){
@@ -13,7 +14,7 @@ async function identify(file){
 // Index every file before review. Keep just one decoded document on the phone.
 export async function openBatch(files,open=openDocument){
  if(!files.length||files.length>20)throw Error('Choose between 1 and 20 files.');
- const size=files.reduce((sum,file)=>sum+file.size,0);
+ let size=files.reduce((sum,file)=>sum+file.size,0);
  if(files.some(file=>!file.size||file.size>20*1024*1024)||size>50*1024*1024)
   throw Error('Choose nonempty files up to 20 MB each and 50 MB total.');
  const items=[];
@@ -38,7 +39,40 @@ export async function openBatch(files,open=openDocument){
   }
  }
  const at=page=>items.find(item=>page>=item.first&&page<=item.last);
- return {items,count,size,at,
+ // Track page selections by item identity so even duplicate filenames stay distinct.
+ function edit(page,action,range){
+  const item=at(page);
+  const index=items.indexOf(item);
+  const offset=page-item?.first;
+  const target=index+(action==='up'?-1:action==='down'?1:0);
+  if(closed||!item||items.length<2||target<0||target>=items.length||
+     !['up','down','remove'].includes(action))throw Error('Cannot edit this file.');
+  let selection;
+  if(range==='none')selection=[];
+  else if(range.trim()&&!/^all$/i.test(range.trim())){
+   selection=parsePages(range,count).map(n=>{
+    const owner=at(n);
+    return {owner,local:n-owner.first};
+   });
+  }
+  items.splice(index,1);
+  if(action==='remove')size-=item.file.size;
+  else items.splice(target,0,item);
+  count=0;
+  for(const entry of items){
+   const pages=entry.last-entry.first+1;
+   entry.first=count+1;
+   count+=pages;
+   entry.last=count;
+  }
+  const kept=selection?.filter(({owner})=>items.includes(owner))
+   .map(({owner,local})=>owner.first+local).sort((a,b)=>a-b);
+  return {
+   page:action==='remove'?items[Math.min(index,items.length-1)].first:item.first+offset,
+   range:kept?(kept.join(', ')||'none'):'all'
+  };
+ }
+ return {items,get count(){return count;},get size(){return size;},at,edit,
   paint(page,canvas,options){
    const task=tail.then(async()=>{
     options.signal?.throwIfAborted();
