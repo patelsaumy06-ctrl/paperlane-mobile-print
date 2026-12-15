@@ -1,0 +1,6 @@
+# The service worker verifies the exact bytes published by GitHub Pages.
+docs/** text=auto eol=lf
+*.wasm binary
+*.prn binary
+*.tar.gz binary
+*.raw.gz binary

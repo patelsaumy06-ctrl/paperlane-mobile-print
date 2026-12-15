@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import {parsePages} from './document-core.mjs?v=5';
-import {openDocument} from './document-render.mjs?v=19';
+import {openDocument} from './document-render.mjs?v=21';
 
 async function identify(file){
  const b=new Uint8Array(await file.slice(0,12).arrayBuffer());

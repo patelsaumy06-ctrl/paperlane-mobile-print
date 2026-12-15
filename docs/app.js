@@ -1,17 +1,17 @@
 import {editPhoto} from './editor.mjs';
-import {identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs?v=20';
+import {identifyPrinter, printInterface, chooserFilters} from './printer-models.mjs?v=21';
 import {inspectHomePrinter,sendHomeJob} from './ipp-usb.mjs?v=20';
 import {prepareHomePage,buildHomeJob} from './home-job.mjs?v=20';
 import {prepareInkjetPage,buildInkjetJob} from './inkjet-job.mjs';
 import {compressPage} from './color-pdf.mjs';
 import {makeColorJob} from './color-job.mjs';
-import {probePrinter,usbErrorMessage} from './usb.mjs?v=5';
+import {probePrinter,usbErrorMessage} from './usb.mjs?v=21';
 import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
-import {sendTestJob} from './usb-print.mjs?v=20';
-import {layoutPlan,paintSheet} from './layout.mjs';
+import {sendTestJob,checkMf3010Status} from './usb-print.mjs?v=21';
+import {layoutPlan,paintSheet} from './layout.mjs?v=21';
 import {assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
 import {thumbnailGrid} from './thumbnails.mjs?v=19';
-import {openBatch} from './batch.mjs?v=19';
+import {openBatch} from './batch.mjs?v=21';
 if(!document.getElementById('choose-printer')){
  const fresh=new URL(location.href);
  if(fresh.searchParams.get('v')!=='20'){fresh.searchParams.set('v','20');location.replace(fresh.href);}
@@ -25,8 +25,11 @@ if(!document.getElementById('choose-printer')){
  let printer = unselected;
  let usbDevice = null;
  const usesSpl=()=>printer.language==='spl';
+ const usesMf=()=>printer.language==='mf3010';
  const useColor=()=>printer.color&&$('output-color').value==='color';
- const outputLabel = () => !usbDevice ? 'Original color' : usesSpl()?'Black and white':useColor()?'Color':'Grayscale';
+ const outputLabel = () => !usbDevice ? 'Original color' : usesMf() ?
+   ($('quality').value==='photo'?'Dithered grayscale':'Black and white')+' · '+$('mf-dpi').value+' dpi rendering' :
+   usesSpl()?'Black and white':useColor()?'Color':'Grayscale';
  const history=[];
  let queuedShare=null,receiving=false;
  const thumbs=thumbnailGrid($('thumb-grid'),{
@@ -115,7 +118,9 @@ if(!document.getElementById('choose-printer')){
   $('print-test').hidden=!usbDevice;
   $('choose-printer').textContent=usbDevice?'Change printer':'Select USB printer';
   $('color-setting').hidden = !printer.color;
-  $('mono-options').hidden = !usbDevice || !usesSpl();
+  $('mono-options').hidden = !usbDevice || !(usesSpl()||usesMf());
+  $('mf-resolution').hidden=$('mf-diagnostics').hidden=!usbDevice||!usesMf();
+  $('mf-status').disabled=$('mf-dpi').disabled=busy||loading;
   $('drop-zone').hidden=!!selected;$('file-card').hidden=!selected;$('document-settings').hidden=!source;
   $('document-badge').textContent=loading?'OPENING':source?source.count+' PAGE'+(source.count===1?'':'S'):'UP TO 20 FILES';
   $('phone-options').hidden=mode!=='phone';$('usb-options').hidden=mode!=='usb';
@@ -229,7 +234,7 @@ if(!document.getElementById('choose-printer')){
    }
    if (usbDevice && (!printer.color || $('output-color').value === 'gray')) {
    const context=canvas.getContext('2d'),data=context.getImageData(0,0,608,864);
-   for(let y=0;y<864;y++)for(let x=0;x<608;x++){const i=(y*608+x)*4,v=!usesSpl() ? Math.round(.2126*data.data[i]+.7152*data.data[i+1]+.0722*data.data[i+2]) : blackPixel(data.data[i],data.data[i+1],data.data[i+2],data.data[i+3],x,y,opts.quality)?0:255;data.data[i]=data.data[i+1]=data.data[i+2]=v;data.data[i+3]=255;}
+   for(let y=0;y<864;y++)for(let x=0;x<608;x++){const i=(y*608+x)*4,v=!(usesSpl()||usesMf()) ? Math.round(.2126*data.data[i]+.7152*data.data[i+1]+.0722*data.data[i+2]) : blackPixel(data.data[i],data.data[i+1],data.data[i+2],data.data[i+3],x,y,opts.quality)?0:255;data.data[i]=data.data[i+1]=data.data[i+2]=v;data.data[i+3]=255;}
    context.putImageData(data,0,0);
    }
    if(version===previewVersion){
@@ -283,7 +288,7 @@ if(!document.getElementById('choose-printer')){
    if(device){
     printer={name:device.productName || 'USB printer',status:error.message};
     message('Printing unavailable. '+error.message,true);
-   }else if(error.name!=='NotFoundError')message(error.message,true);
+   }else if(error.name!=='NotFoundError')message(usbErrorMessage(error),true);
   } finally { busy = false; update(); preview(); }
  });
  $('output-color').addEventListener('change', () => { prepared=null; update(); preview(); });
@@ -308,7 +313,7 @@ if(!document.getElementById('choose-printer')){
  for(const id of ['layout','passport-size','fill-sheet'])$(id).addEventListener('change',layoutChanged);
  $('copies').addEventListener('change',()=>{prepared=null;preview();});
  $('reset-margins').addEventListener('click',()=>{for(const id of edges)$(id).value='5';layoutChanged();});
- for(const id of ['rotation','quality'])$(id).addEventListener('change',()=>{prepared=null;preview();});
+ for(const id of ['rotation','quality','mf-dpi'])$(id).addEventListener('change',()=>{prepared=null;preview();});
  for(const route of ['phone','usb'])$(route+'-mode').addEventListener('click',()=>{mode=route;message('');update();preview();});
  $('device-print').addEventListener('click',()=>{if(objectUrl)window.open(objectUrl,'_blank','noopener');});
  $('share-file').addEventListener('click',async()=>{try{await navigator.share({files:[selected],title:selected.name});}catch(e){if(e.name!=='AbortError')message('Sharing is unavailable. Use Open full document.',true);}});
@@ -321,12 +326,18 @@ if(!document.getElementById('choose-printer')){
   if(printer.inkjet)return buildInkjetJob(parts,copies,printer.language);
   return printer.language==='ipp' ? buildHomeJob(parts,copies,printer.capabilities,useColor()) : makeColorJob(printer.language,parts,copies);
  }
- async function prepareDocument(){
-  if(busy||loading||!source||!usbDevice)return;
-  let plan;try{plan=planJob();}catch(e){return message(e.message,true);}
-  busy=true;controller=new AbortController();$('stop-test').hidden=false;prepared=null;previewController?.abort();update();
+ async function prepareMf(plan,test=false){
+  message('Loading the MF3010 driver…');
+  const {renderMf3010}=await import('./mf3010-render.mjs').catch(()=>{
+   throw Error('MF3010 driver unavailable. Reopen Paperlane online and wait for Ready offline.');
+  });
+  return renderMf3010(test?null:source,plan,{...settings(),dpi:Number($('mf-dpi').value),signal:controller.signal,
+   progress:(page,fraction)=>message('Preparing MF3010 sheet '+(page+1)+' of '+plan.layouts.length+' · '+Math.floor(fraction*100)+'%')});
+ }
+ async function renderSheets(plan,opts){
+  if(usesMf())return prepareMf(plan);
   const canvas=document.createElement('canvas');canvas.width=!usesSpl() ? 1240 : PAGE.width/2;canvas.height=!usesSpl() ? 1754 : PAGE.height/2;
-  const parts=[],opts=settings();let total=0;
+  const parts=[];let total=0;
   try{
    for(let index=0;index<plan.layouts.length;index++){
     if(controller.signal.aborted)throw new DOMException('Preparation stopped','AbortError');
@@ -350,27 +361,36 @@ if(!document.getElementById('choose-printer')){
     if(total*plan.copies>MAX_JOB_BYTES)throw Error('This print job is too large. Choose fewer pages or use Text mode.');
     parts.push(bytes);
    }
-   const bytes=!usesSpl() ? buildStandardJob(parts,plan.copies) : assembleJob(parts,plan.copies);
+   return !usesSpl() ? buildStandardJob(parts,plan.copies) : assembleJob(parts,plan.copies);
+  }finally{canvas.width=canvas.height=1;}
+ }
+ async function prepareDocument(){
+  if(busy||loading||!source||!usbDevice)return;
+  let plan;try{plan=planJob();}catch(e){return message(e.message,true);}
+  busy=true;controller=new AbortController();$('stop-test').hidden=false;prepared=null;previewController?.abort();update();
+  try{
+   const opts=settings(),bytes=await renderSheets(plan,opts);
    prepared={bytes,plan,name:$('file-name').textContent,type:'document'};
    $('test-title').textContent='Print '+plan.sheets+' A4 sheet'+(plan.sheets===1?'':'s')+'?';
    $('review-summary').textContent=prepared.name+' · pages '+plan.pages.join(', ')+' · '+plan.copies+' cop'+(plan.copies===1?'y':'ies');
-   $('review-description').textContent=outputLabel()+' · '+plan.label+' · margins '+plan.margins.join('/')+' mm · one-sided · '+(opts.rotation?'rotated '+opts.rotation+'°':'no extra rotation')+'. Printer: '+printer.name+'.'+(printer.inkjet?' Experimental driver. Try a single test page first.':'');
+   $('review-description').textContent=outputLabel()+' · '+plan.label+' · margins '+plan.margins.join('/')+' mm · one-sided · '+(opts.rotation?'rotated '+opts.rotation+'°':'no extra rotation')+'. Printer: '+printer.name+'.'+(printer.inkjet||usesMf()?' Experimental driver. Try a single test page first.':'');
    $('confirm-test').textContent='Print '+plan.sheets+' sheet'+(plan.sheets===1?'':'s');message('');$('test-dialog').showModal();
   }catch(e){prepared=null;message(e.name==='AbortError'?'Preparation stopped. Nothing was sent.':e.message,true);}
-  finally{canvas.width=canvas.height=1;controller=null;busy=false;$('stop-test').hidden=true;update();}
+  finally{controller=null;busy=false;$('stop-test').hidden=true;update();}
  }
  $('main-action').addEventListener('click',()=>{if(!source)return $('file').click();if(mode==='phone')return $('device-print').click();if(!usbDevice)return $('choose-printer').click();prepareDocument();});
  $('print-test').addEventListener('click', async () => {
   if (busy || loading || !usbDevice) return;
   busy = true; update();
-  if(printer.inkjet){
+  if(printer.inkjet||usesMf()){
    controller=new AbortController();
    $('stop-test').hidden=false;
-   message('Preparing the inkjet test page on this phone…');
+   message('Preparing the test page on this phone…');
   }
   try {
    let bytes;
-   if (!usesSpl()) {
+   if(usesMf())bytes=await prepareMf({layouts:[[]],copies:1},true);
+   else if (!usesSpl()) {
     const canvas = document.createElement('canvas');
     canvas.width = 620; canvas.height = 877;
     const ctx = canvas.getContext('2d');
@@ -390,7 +410,7 @@ if(!document.getElementById('choose-printer')){
    prepared={bytes,plan:{pages:[1],copies:1,sheets:1},type:'test'};
    $('test-title').textContent='Print one test page?';
    $('review-summary').textContent=printer.name+' · one A4 sheet · '+outputLabel();
-   $('review-description').textContent=printer.inkjet?'Experimental driver. Load plain A4 and check the four labeled swatches on the page.':'Print the built-in test pattern to check the paper output.';
+   $('review-description').textContent=usesMf()?'Experimental MF3010 driver. Load plain A4. Check the text, square and six lines.':printer.inkjet?'Experimental driver. Load plain A4 and check the four labeled swatches on the page.':'Print the built-in test pattern to check the paper output.';
    $('confirm-test').textContent='Print one test page'; message(''); $('test-dialog').showModal();
   } catch(error) { message(error.name==='AbortError'?'Preparation stopped. Nothing was sent.':error.message,true); }
   finally { controller=null; $('stop-test').hidden=true; busy=false; update(); }
@@ -407,14 +427,17 @@ if(!document.getElementById('choose-printer')){
    report=await send(usbDevice,job.bytes,{language:printer.language,signal:controller.signal,onProgress:p=>message('Sending '+Math.round(p.bytesSent/p.totalBytes*100)+'% · keep Chrome open and the cable connected.')});
    title=printer.language==='ipp'?'Printer accepted the job — check the paper':'Sent to printer — check the paper';
    detail=job.plan.sheets+' sheet'+(job.plan.sheets===1?'':'s')+' requested. All bytes were acknowledged over USB. Paperlane cannot confirm physical completion.';
+   if(usesMf())detail+=' Printer job acceptance is unknown.'+(report.portBits===undefined?' Port status unavailable.':'');
   }catch(e){error=e;report=e.printReport;title=report?.outputMayHaveStarted?'Print result unknown':'Nothing sent';
-   detail=e.name==='NotFoundError'?'No printer was selected.':e.name==='AbortError'?'Sending stopped. The printer may still hold or finish a partial job.':e.name==='TimeoutError'?'USB timed out. Some pages may already be printing.':e.message;
+   detail=e.name==='NotFoundError'?'No printer was selected.':e.name==='AbortError'?'Sending stopped.':e.name==='TimeoutError'?'USB timed out. Check power and reconnect the cable.':
+    ['SecurityError','NotAllowedError'].includes(e.name)?usbErrorMessage(e):e.message;
    if(report?.acceptedSheets)detail+=' Sheets already accepted: '+report.acceptedSheets+'.';
    if(report?.outputMayHaveStarted)detail+=' No automatic retry was made. Check the printed pages and cancel the printer job before retrying.';
   }finally{
    busy=false;controller=null;$('stop-test').hidden=true;update();message('');
    result(title,detail+(report?.cleanupWarning?' '+report.cleanupWarning:''),[
-    'Paperlane document printing v0.20','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    'Paperlane document printing v0.21','Target: '+printer.name+' / '+outputLabel(),'Job type: '+job.type,
+    ...(usesMf()?['Port before transfer: '+(report?.port||'unavailable'),'Interface: '+JSON.stringify(report?.interface||null),'Printer job acceptance: unknown']:[]),
     'Format: '+(printer.capabilities?.format || printer.language),
     'Requested sheets: '+job.plan.sheets,'Acknowledged bytes: '+(report?.bytesSent||0)+' / '+job.bytes.length,
     'Transfer complete: '+!!report?.transferComplete,'Physical completion: not observable',
@@ -423,11 +446,22 @@ if(!document.getElementById('choose-printer')){
    ].join('\n'));
   }
  });
+ $('mf-status').addEventListener('click',async()=>{
+  if(busy||loading||!usesMf()||!usbDevice)return;
+  busy=true;controller=new AbortController();$('stop-test').hidden=false;update();
+  try{
+   const report=await checkMf3010Status(usbDevice,controller.signal);
+   result('MF3010 USB port check',report.port.replace(/\.$/,'')+'. No print job sent.',JSON.stringify(report,null,2));
+  }catch(error){
+   result('MF3010 status unavailable',error.name==='AbortError'?'Check stopped.':error.message,
+    JSON.stringify({error:error.name,report:error.printReport},null,2));
+  }finally{busy=false;controller=null;$('stop-test').hidden=true;update();}
+ });
  $('connect-usb').addEventListener('click',async()=>{
   if(busy||loading)return;busy=true;update();let report,error;
   try{report=await probePrinter(await navigator.usb.requestDevice({filters:[{classCode:7}]}));}
   catch(e){error=e;report=e.report;}
-  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.14',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
+  finally{busy=false;update();result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.21',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
  });
  $('copy-diagnostics').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('usb-diagnostics').value);message('Connection details copied.');}catch{$('usb-diagnostics').focus();$('usb-diagnostics').select();message('Select and copy the details above.');}});
  $('usb-support').textContent=usbAvailable?'':'USB is unavailable in this browser. Open this HTTPS site directly in Android Chrome.';

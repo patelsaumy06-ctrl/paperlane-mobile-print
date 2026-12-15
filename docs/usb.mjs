@@ -2,11 +2,13 @@
 // control-transfer payloads are sent, and no serial number is read.
 export const PRINTER_CLASS = 0x07;
 export function printerInterfaces(device) {
-  const configurations = device.configuration ? [device.configuration] : [...device.configurations];
+  const configurations = device.configuration ? [device.configuration] : [...(device.configurations || [])];
   return configurations.flatMap(config => [...config.interfaces].flatMap(iface => [...iface.alternates]
     .filter(alt => alt.interfaceClass === PRINTER_CLASS)
     .map(alt => ({configuration:config.configurationValue,interface:iface.interfaceNumber,alternate:alt.alternateSetting,
-      protocol:alt.interfaceProtocol,output:[...alt.endpoints].find(e => e.direction === 'out' && e.type === 'bulk')?.endpointNumber ?? null}))));
+      protocol:alt.interfaceProtocol,subclass:alt.interfaceSubclass,
+      input:[...alt.endpoints].find(e => e.direction === 'in' && e.type === 'bulk')?.endpointNumber ?? null,
+      output:[...alt.endpoints].find(e => e.direction === 'out' && e.type === 'bulk')?.endpointNumber ?? null}))));
 }
 export async function probePrinter(device) {
   const report = {name:device.productName || 'Unnamed printer',manufacturer:device.manufacturerName || 'Unknown',

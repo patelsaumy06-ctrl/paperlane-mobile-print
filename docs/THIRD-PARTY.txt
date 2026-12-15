@@ -1,5 +1,12 @@
-Paperlane mobile v0.11 application/encoder code: GPL-2.0-only. See COPYING.txt.
+Paperlane mobile v0.21 application/encoder code: GPL-2.0-only. See COPYING.txt.
 Complete mobile source: https://github.com/patelsaumy06-ctrl/paperlane-mobile-print (includes tests and preview server).
+
+MF3010 WebAssembly includes JBIG-KIT 2.1, Copyright 1995-2014 Markus Kuhn.
+https://www.cl.cam.ac.uk/~mgk25/jbigkit/
+Licensed under GPL version 2 or later, used under version 2 without warranty.
+Unmodified source in drivers/jbigkit-2.1.tar.gz. Paperlane adapter and build
+instructions in drivers/mf3010.c, drivers/build-mf3010.mjs and drivers/MF3010.md.
+No proprietary Canon driver or firmware is bundled. Independent implementation.
 
 The SPL/QPDL encoder adapts format logic and raster transformations from SpliX,
 copyright 2006-2008 Aurelien Croc (AP2C), with OpenPrinting contributors.

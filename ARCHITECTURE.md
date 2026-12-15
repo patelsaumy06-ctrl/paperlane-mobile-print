@@ -1,5 +1,5 @@
 # Mobile-only architecture
-Version 0.20.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
+Version 0.21.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
 
 ## Document pipeline
 File validation → local PDF.js or ImageBitmap rendering → preview and USB selection → page and copy validation → sequential rasterization → encoding for the selected printer → review → confirmed USB transfer.
@@ -8,6 +8,8 @@ For Samsung, each selected page renders on a 2432 x 3456 canvas with a 60-pixel 
 Preview uses the same fit/rotation/mode, at lower resolution; halftone/detail can differ. Pages are sorted and deduplicated; copies are collated. Up to 20 sheets and 32 MB encoded bytes are accepted. Each Samsung page retains the complete one-page job framing already proven by the hardware test. Multiple pages are concatenated as independent jobs over one connection; physical multi-page/copy behavior remains to be verified.
 
 ## Printer formats
+The MF3010 profile uses the shared page plan, clipped PDF.js and image rendering, and one dedicated module worker per job. Strips are painted at a fixed full-sheet scale and translated vertically. The worker converts each strip to aligned monochrome bands and compresses them with JBIG-KIT in bounded WebAssembly memory. The main thread frames all collated pages in one UFR II LT job, validates it again after confirmation and checks USB port status before bulk transfer. The printer receives no filename. See [MF3010 details](drivers/MF3010.md).
+
 Color documents use a 1240 × 1754 pixel canvas with a 31-pixel margin. Classic laser and office profiles send a PDF with PJL framing or a PostScript job. IPP uses a plain PDF, PWG Raster resampled to the negotiated resolution or a JPEG for each sheet. Grayscale conversion runs locally.
 
 spl-test.mjs retains the hardware-tested fixed-page encoder: 600 dpi QPDL v3, 4864-pixel width, 128-row bands, byte-column transpose/invert, algorithm 0x11 run/literal compression, explicit little-endian fields, checksums and one-page end records. Document mode feeds this encoder arbitrary packed pixels. No Samsung binaries or firmware are included.

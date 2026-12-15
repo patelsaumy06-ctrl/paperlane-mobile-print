@@ -1,5 +1,7 @@
 # Building the browser inkjet driver
 
+For the separate monochrome laser encoder, see [Canon MF3010](MF3010.md).
+
 The website ships a ready-to-run WebAssembly module. No compiler, desktop helper or external Android printing app is needed at print time.
 
 ## Reproduce the build

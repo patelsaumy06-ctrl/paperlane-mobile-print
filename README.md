@@ -1,5 +1,10 @@
 # Paperlane mobile
-Version 0.20.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.21.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+
+## Canon MF3010 experimental support
+The MF3010 driver matches Canon USB 04a9:2759 and the documented bidirectional printer interface. Select the printer, open **USB setup & compatibility**, and use **Check MF3010 status** before printing one test sheet. Plain A4 only. Text uses black-and-white thresholding and Photo uses dithered grayscale. Choose 300 or 600 dpi for rendering. Both feed the same 600 × 400 printer raster measured in Canon's plain-paper output.
+
+The encoder matches reference jobs from Canon's Linux filter. Android OTG communication, printer acceptance and physical output are unverified. See the [hardware checklist](VALIDATION.md#mf3010-physical-checklist), [changed files](MF3010-CHANGES.md) and [protocol, build and licensing notes](drivers/MF3010.md). No desktop filter is needed at print time.
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.

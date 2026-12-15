@@ -50,27 +50,31 @@ export function layoutPlan(source,range,copies,options){
 }
 
 // Positions are in A4 millimetres. The Samsung raster covers the inner printable area.
-export async function paintSheet(source,slots,canvas,{rotation,signal,kind,samsung=false}){
+export async function paintSheet(source,slots,canvas,{rotation,signal,kind,samsung=false,sheetHeight=canvas.height,stripTop=0}){
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
- const sx=samsung?300/25.4:canvas.width/210,sy=samsung?sx:canvas.height/297;
- const dx=(canvas.width-210*sx)/2,dy=(canvas.height-297*sy)/2;
+ const sx=samsung?300/25.4:canvas.width/210,sy=samsung?sx:sheetHeight/297;
+ const dx=(canvas.width-210*sx)/2,dy=(sheetHeight-297*sy)/2;
  const tile=document.createElement('canvas');
  let last;
  try{
   for(const slot of slots){
    signal?.throwIfAborted();
-   const x=Math.round(dx+slot.x*sx),y=Math.round(dy+slot.y*sy);
-   if(last!==slot.page){
-    tile.width=Math.round(slot.w*sx);tile.height=Math.round(slot.h*sy);
-    await source.paint(slot.page,tile,{rotation,signal,cover:kind==='passport'});
+   const x=Math.round(dx+slot.x*sx),y=Math.round(dy+slot.y*sy)-stripTop;
+   const fullHeight=Math.round(slot.h*sy),offsetY=sheetHeight===canvas.height?0:Math.max(0,-y);
+   const visible=sheetHeight===canvas.height?fullHeight:Math.min(fullHeight,canvas.height-y)-offsetY;
+   if(visible<=0)continue;
+   const key=[slot.page,offsetY,visible].join('/');
+   if(last!==key){
+    tile.width=Math.round(slot.w*sx);tile.height=visible;
+    await source.paint(slot.page,tile,{rotation,signal,cover:kind==='passport',fullHeight,offsetY});
     signal?.throwIfAborted();
-    last=slot.page;
+    last=key;
    }
-   ctx.drawImage(tile,x,y);
+   ctx.drawImage(tile,x,y+offsetY);
    if(kind==='passport'||kind==='id'){
     ctx.strokeStyle='#b5b5b5';ctx.lineWidth=Math.max(1,sx*0.12);
-    ctx.strokeRect(x,y,tile.width,tile.height);
+    ctx.strokeRect(x,y,tile.width,fullHeight);
    }
   }
  }finally{tile.width=tile.height=1;}

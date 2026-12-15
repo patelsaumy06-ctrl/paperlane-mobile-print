@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import {PROFILE} from './spl-test.mjs';
-import {printerInterfaces} from './usb.mjs';
+import {printerInterfaces} from './usb.mjs?v=21';
 import {inkjetProfile} from './inkjet-models.mjs?v=10';
 
 export const samsung = {name: 'Samsung SCX-4650 4x21S', language: 'spl', color: false};
@@ -14,14 +14,13 @@ const colorModels = [
   {vendorId: 0x04b8, name: 'Epson WorkForce Pro WF-C5790', language: 'postscript',
     descriptor: /^(?:EPSON\s+)?(?:WorkForce Pro )?WF-C5790(?: Series)?$/i}
 ];
-// Printers we can identify but have no verified, licensed driver for.
-// The Canon MF3010 speaks UFR II LT, a proprietary host-based protocol whose
-// only known implementation is Canon's closed Linux binary. No guessed commands are sent.
-const knownUnsupported = [
-  {vendorId: 0x04a9, name: 'Canon imageCLASS MF3010', code: 'UFR2LT_UNSUPPORTED',
-    descriptor: /^(?:Canon\s+)?(?:imageCLASS\s+)?MF3010(?:\s+Series)?$/i,
-    message: 'Canon imageCLASS MF3010 was detected, but it needs Canon’s UFR II LT print protocol, which this app cannot use yet. No data was sent to the printer.'}
-];
+const mfName=/^(?:Canon\s+)?(?:(?:imageCLASS|i-SENSYS)\s+)?MF3010(?:\s+Series)?$/i;
+function mfInterface(device){
+  const target=printerInterfaces(device).find(i=>i.configuration===1 && i.interface===1 &&
+    i.alternate===0 && i.subclass===1 && i.protocol===2 && i.output===1 && i.input===2);
+  if(!target)throw Error('MF3010 requires printer interface 1 with bulk OUT 1 and IN 2. Reconnect and use Check USB access only. No data was sent.');
+  return target;
+}
 // The USB class permits discovery. Only validated profiles or IPP may send jobs.
 export const chooserFilters = [{classCode:7}];
 export function homeInterface(device) {
@@ -37,6 +36,14 @@ export function homeInterface(device) {
 
 export function identifyPrinter(device) {
   if (device.vendorId === PROFILE.vendorId && device.productId === PROFILE.productId) return samsung;
+  const name=device.productName?.trim()||'';
+  if(device.vendorId===0x04a9 && (device.productId===0x2759 || mfName.test(name))){
+    if(device.productId!==0x2759 || (name && !mfName.test(name)))
+      throw Error('Canon model and USB ID do not match the MF3010 profile (04a9:2759). Use Check USB access only.');
+    mfInterface(device);
+    return {name:'Canon MF3010',language:'mf3010',color:false,
+      status:'Experimental UFR II LT · A4 plain paper · Test one sheet first. Physical output unverified.'};
+  }
   const ipp=homeInterface(device);
   // Keep existing direct profiles when their raw printer interface is available.
   const direct=!ipp||printerInterfaces(device).some(i=>[1,2].includes(i.protocol)&&i.output!==null);
@@ -49,9 +56,6 @@ export function identifyPrinter(device) {
   if (direct && profile) return {name: profile.name, language: profile.language, color: true};
 
   if(ipp)return {name:device.productName || 'USB printer',language:'ipp',color:false};
-  // Recognised but unprintable: never reaches a driver, never enables Print.
-  const known=knownUnsupported.find(entry=>entry.vendorId===device.vendorId&&entry.descriptor.test(device.productName?.trim()||''));
-  if(known){const error=Error(known.message);error.code=known.code;error.printerName=known.name;throw error;}
   const inkjet=inkjetProfile(device);
   if(inkjet)return inkjet;
   throw Error('No matching built-in driver and no IPP-over-USB interface. Tap “Check USB access only” for details.');
@@ -61,6 +65,7 @@ export function printInterface(device, language) {
   const model = identifyPrinter(device);
   if (model.language !== language) throw Error('The printer changed. Select it again and review the document.');
   if (language === 'ipp') throw Error('This printer requires IPP over USB.');
+  if (language === 'mf3010') return mfInterface(device);
   if (model.language === 'spl') return {...PROFILE, protocol: 2};
   const interfaces = printerInterfaces(device).filter(iface => {
     if (![1, 2].includes(iface.protocol) || iface.output === null) return false;

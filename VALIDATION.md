@@ -1,5 +1,28 @@
 # Validation
-Version 0.5.0, 8 December 2026.
+## MF3010 physical checklist
+
+Local validation on 15 December 2026 passed 96 repository tests, including the 79-test USB suite. The syntax and offline checks passed for 246 cached assets. On desktop Chrome at 390 × 844 with simulated USB, the installed service worker served the app after an offline reload. Status, test pattern, PNG, JPEG, two-page PDF, collated copies, rotation, range selection, cancellation and retry reached the expected results. No real USB transfers occurred. See [changed files](MF3010-CHANGES.md).
+
+**Pending on hardware.** Use the 0.21 build served from docs/ over HTTPS. Confirm the version in Help and wait for Ready offline. Close older Paperlane windows and reopen if necessary. Use non-private test documents and plain A4. Stop on a fault, unexpected page, or blank sheet. Cancel any partial job at the printer before retrying.
+
+1. Connect the powered-on MF3010 through USB OTG. In Android Chrome open **USB setup & compatibility** and **Check USB access only**. Confirm that Canon MF3010 appears.
+2. Allow USB access in Chrome and Android. Record the phone, Android and Chrome versions.
+3. Copy **Connection details**. Expect vendor 1193 (04a9), product 10073 (2759), configuration 1, interface 1, alternate 0, subclass 1, protocol 2, bulk OUT 1 and IN 2. Verify access and no cleanup warning.
+4. Tap **Select USB printer**, choose MF3010, then **Check MF3010 status**. Copy the result. This requests USB printer port status without sending a document. Resolve any paper, offline or error indication. A missing response leaves status unverified.
+5. Load A4 and tap **Print a test page**. Review the settings. Initialization is part of the confirmed job. There is no documented separate MF3010 initialization acknowledgement. To verify it independently, compare a printer-only USB trace against a working Canon job. A transfer receipt alone cannot establish initialization.
+6. Confirm once. Keep Chrome open. Check the printed title and bottom text, watch for extra sheets and photograph the complete page.
+7. Measure the 20 mm square, count six horizontal rules and inspect for clipping or repeated bands. Record any scale error.
+8. Print a landscape JPG and a PNG with transparency, one at a time. Try Photo and Text. Check tone, orientation and white background.
+9. Print one simple PDF page with 300 dpi rendering, then 600 dpi. Check fine text and lines crossing the page.
+10. Print a numbered three-page PDF with range 1,3. Verify two sheets in the intended order.
+11. Repeat with two copies and verify 1,3,1,3.
+12. With Ready offline confirmed, disable networking, reopen the installed PWA and repeat the single-page PDF.
+13. Unplug after completion, reconnect and reselect. Repeat the status check and one test sheet.
+14. Stop preparation, then cancel a review. Neither should transfer a job. Finally test Stop during a larger transfer. Already received pages may finish. Check the printer and verify no automatic retry.
+
+For each attempt save **Connection details** before the next action, actual sheet count, panel indications and a photo of synthetic output. If the first job transfers but paper does not appear, the most useful next evidence is the MF3010-only USB trace of a successful equivalent Canon test job including control transfers, bulk OUT and bulk IN. Redact identifiers and avoid personal documents, which can be reconstructed from traces.
+
+## Earlier validation (0.5.0, 8 December 2026)
 
 ## Hardware evidence
 The user's 25 November diagnostic verified Samsung 04e8:345b, interface 1, bulk OUT 2 in Android Chrome. The user's 8 December photo shows the built-in test page printed with readable text and an intact line pattern. It establishes acceptance of the existing SPL/QPDL test-page format on that printer.

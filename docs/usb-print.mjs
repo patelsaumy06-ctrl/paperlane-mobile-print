@@ -1,7 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {printInterface, identifyPrinter} from './printer-models.mjs?v=20';
+import {printInterface, identifyPrinter} from './printer-models.mjs?v=21';
 export function matchesPrinter(device){try { identifyPrinter(device); return true; } catch { return false; }}
-export async function sendTestJob(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,language='spl'}={}){
+export function sendTestJob(device,bytes,options={}){
+ return session(device,bytes,options,false);
+}
+export function checkMf3010Status(device,signal){
+ return session(device,null,{language:'mf3010',signal},true);
+}
+// USB printer class 1.1 §4.2.2. This is port status, never a job acknowledgement.
+async function readPort(device,target){
+ const r=await device.controlTransferIn({requestType:'class',recipient:'interface',
+   request:1,value:0,index:target.interface},1);
+ if(r.status==='stall')return {message:'Port status unavailable'};
+ if(r.status!=='ok'||r.data?.byteLength!==1)throw Error('Invalid MF3010 port status. Reconnect and check the printer.');
+ const bits=r.data.getUint8(0);
+ const fault=bits&32?'Out of paper. Load plain A4 and retry.':
+  !(bits&16)?'Printer offline. Check power and the printer panel.':
+  !(bits&8)?'Printer reports an error. Check the panel, paper path and cover.':null;
+ return {bits,fault,message:fault||'Online, no error reported'};
+}
+async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,language='spl'},statusOnly){
  const report={bytesSent:0,totalBytes:bytes?.length||0,transferComplete:false,cleanupWarning:null};
  let target;
  let claimed=false,attempted=false,attemptedOpen=false,finished=false;
@@ -16,7 +34,13 @@ export async function sendTestJob(device,bytes,{signal,onProgress=()=>{},timeout
  }
  try{
   target = printInterface(device, language);
-  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>32*1024*1024)throw new Error('Print job is empty or exceeds 32 MB. Choose fewer pages.');
+  if(!statusOnly){
+   if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>32*1024*1024)throw new Error('Print job is empty or exceeds 32 MB. Choose fewer pages.');
+   if(language==='mf3010'){
+    const {inspectMf3010Job}=await import('./mf3010.mjs');
+    inspectMf3010Job(bytes);
+   }
+  }
   if(device.opened)throw new Error('The printer already has an open connection. Reconnect it before testing.');
   const config=[...device.configurations].find(c=>c.configurationValue===target.configuration);
   const iface=config?.interfaces.find(i=>i.interfaceNumber===target.interface);
@@ -28,20 +52,43 @@ export async function sendTestJob(device,bytes,{signal,onProgress=()=>{},timeout
   await bounded(()=>device.claimInterface(target.interface));claimed=true;
   const current=device.configuration.interfaces.find(i=>i.interfaceNumber===target.interface);
   if(current.alternate.alternateSetting!==target.alternate)await bounded(()=>device.selectAlternateInterface(target.interface,target.alternate));
+  if(language==='mf3010'){
+   printInterface(device,language);
+   if(current.alternate?.alternateSetting!==target.alternate||
+     !current.alternate.endpoints.some(e=>e.type==='bulk'&&e.direction==='out'&&e.endpointNumber===target.output)||
+     !current.alternate.endpoints.some(e=>e.type==='bulk'&&e.direction==='in'&&e.endpointNumber===target.input))
+    throw Error('MF3010 printer endpoints changed. Reconnect and select the printer again.');
+   report.interface=target;
+   const port=await bounded(()=>readPort(device,target));
+   report.port=port.message;
+   report.portBits=port.bits;
+   if(statusOnly)return report;
+   if(port.fault)throw Error(port.fault);
+  }
   while(report.bytesSent<bytes.length){
    checkAbort();const chunk=bytes.subarray(report.bytesSent,report.bytesSent+16384);attempted=true;
    const result=await bounded(()=>device.transferOut(target.output,chunk));
+   if(language==='mf3010' && result.status==='stall'){
+    await bounded(()=>device.clearHalt('out',target.output));
+    throw Error('MF3010 USB output stalled. The halt was cleared. Check the printer before retrying.');
+   }
    if(result.status!=='ok'||!Number.isInteger(result.bytesWritten)||result.bytesWritten<1||result.bytesWritten>chunk.length)throw new Error('The printer did not acknowledge this USB transfer.');
    report.bytesSent+=result.bytesWritten;onProgress({...report});
   }
   report.transferComplete=true;return report;
- }catch(error){report.outputMayHaveStarted=attempted;error.printReport=report;throw error;}
+ }catch(error){
+  if(language==='mf3010' && ['NetworkError','InvalidStateError','NotFoundError'].includes(error.name)){
+   error=Error(attempted?'MF3010 USB transfer interrupted. Check power and reconnect the cable.':
+    'Could not initialize MF3010 USB access. Close other print apps and reconnect the printer.',{cause:error});
+  }
+  report.outputMayHaveStarted=attempted;error.printReport=report;throw error;
+ }
  finally{
   finished=true;
   // A timed-out write may still be pending: close first on failure to abort it.
   // Never retry ambiguous writes or reset printer firmware.
   async function cleanup(operation){let timer;try{await Promise.race([Promise.resolve().then(operation),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('cleanup timeout')),2000);})]);}catch{report.cleanupWarning='Unplug and reconnect the USB cable before another attempt.';}finally{clearTimeout(timer);}}
-  if(report.transferComplete&&claimed)await cleanup(()=>device.releaseInterface(target.interface));
+  if((report.transferComplete||(!attempted&&report.port))&&claimed)await cleanup(()=>device.releaseInterface(target.interface));
   if(attemptedOpen&&device.opened)await cleanup(()=>device.close());
  }
 }

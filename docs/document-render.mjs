@@ -1,4 +1,4 @@
-import {drawPhoto} from './photo.mjs';
+import {drawPhoto} from './photo.mjs?v=21';
 // Browser-local document rendering. PDF.js retains its Apache-2.0 license.
 import {fitRect} from './document-core.mjs?v=5';
 let pdfLibrary;
@@ -12,14 +12,14 @@ export async function openDocument(file){
     cMapUrl:folder+'cmaps/',cMapPacked:true,standardFontDataUrl:folder+'standard_fonts/',wasmUrl:folder+'wasm/',iccUrl:folder+'iccs/'});
   let pdf;try{pdf=await loading.promise;}catch(error){await loading.destroy();if(error.name==='PasswordException')throw Error('This PDF needs a password. Save an unlocked copy and choose it again.');throw Error('This PDF could not be opened. Export it as a new PDF and try again.');}
   return {count:pdf.numPages,async close(){await loading.destroy();},
-   async paint(number,canvas,{rotation=0,signal,margin=0}={}){
+   async paint(number,canvas,{rotation=0,signal,margin=0,fullHeight=canvas.height,offsetY=0}={}){
     check(signal);const page=await pdf.getPage(number);check(signal);
     const base=page.getViewport({scale:1,rotation:(page.rotate+rotation)%360});
-    const box=fitRect(base.width,base.height,canvas.width,canvas.height,margin);
+    const box=fitRect(base.width,base.height,canvas.width,fullHeight,margin);
     const context=canvas.getContext('2d',{willReadFrequently:true});
     context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
     const task=page.render({canvas,canvasContext:context,viewport:page.getViewport({scale:box.scale,rotation:(page.rotate+rotation)%360}),
-      transform:[1,0,0,1,box.x,box.y],background:'rgb(255,255,255)'});
+      transform:[1,0,0,1,box.x,box.y-offsetY],background:'rgb(255,255,255)'});
     const cancel=()=>task.cancel();signal?.addEventListener('abort',cancel,{once:true});
     try{await task.promise;check(signal);}finally{signal?.removeEventListener('abort',cancel);page.cleanup();}
    }};
