@@ -14,6 +14,14 @@ const colorModels = [
   {vendorId: 0x04b8, name: 'Epson WorkForce Pro WF-C5790', language: 'postscript',
     descriptor: /^(?:EPSON\s+)?(?:WorkForce Pro )?WF-C5790(?: Series)?$/i}
 ];
+// Printers we can identify but have no verified, licensed driver for.
+// The Canon MF3010 speaks UFR II LT, a proprietary host-based protocol whose
+// only known implementation is Canon's closed Linux binary. No guessed commands are sent.
+const knownUnsupported = [
+  {vendorId: 0x04a9, name: 'Canon imageCLASS MF3010', code: 'UFR2LT_UNSUPPORTED',
+    descriptor: /^(?:Canon\s+)?(?:imageCLASS\s+)?MF3010(?:\s+Series)?$/i,
+    message: 'Canon imageCLASS MF3010 was detected, but it needs Canon’s UFR II LT print protocol, which this app cannot use yet. No data was sent to the printer.'}
+];
 // The USB class permits discovery. Only validated profiles or IPP may send jobs.
 export const chooserFilters = [{classCode:7}];
 export function homeInterface(device) {
@@ -41,6 +49,9 @@ export function identifyPrinter(device) {
   if (direct && profile) return {name: profile.name, language: profile.language, color: true};
 
   if(ipp)return {name:device.productName || 'USB printer',language:'ipp',color:false};
+  // Recognised but unprintable: never reaches a driver, never enables Print.
+  const known=knownUnsupported.find(entry=>entry.vendorId===device.vendorId&&entry.descriptor.test(device.productName?.trim()||''));
+  if(known){const error=Error(known.message);error.code=known.code;error.printerName=known.name;throw error;}
   const inkjet=inkjetProfile(device);
   if(inkjet)return inkjet;
   throw Error('No matching built-in driver and no IPP-over-USB interface. Tap “Check USB access only” for details.');
