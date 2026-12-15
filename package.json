@@ -1,6 +1,6 @@
 {
   "name": "paperlane",
-  "version": "0.23.0",
+  "version": "0.23.1",
   "private": true,
   "type": "module",
   "description": "Mobile PDF and photo printing over USB for supported Samsung, Brother, HP, Canon and Epson printers",

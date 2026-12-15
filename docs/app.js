@@ -9,7 +9,7 @@ import {compressPage} from './color-pdf.mjs';
 import {makeColorJob} from './color-job.mjs';
 import {probePrinter,usbErrorMessage} from './usb.mjs?v=21';
 import {makeTestJob,encodeTestRaster,PAGE} from './spl-test.mjs?v=5';
-import {sendTestJob,checkMf3010Status,checkLj1020,loadLj1020Firmware} from './usb-print.mjs?v=23';
+import {sendTestJob,checkMf3010Status,checkLj1020,loadLj1020Firmware} from './usb-print.mjs?v=23.1';
 import {layoutPlan,paintSheet} from './layout.mjs?v=21';
 import {assembleJob,packRows,blackPixel,MAX_JOB_BYTES} from './document-core.mjs?v=5';
 import {thumbnailGrid} from './thumbnails.mjs?v=19';
@@ -30,7 +30,13 @@ if(!document.getElementById('choose-printer')){
  const sides=()=>printer.capabilities?.side||'one-sided';
  const sheetCount=plan=>sides()==='one-sided'?plan.sheets:Math.ceil(plan.layouts.length/2)*plan.copies;
  let usbReport;
- let setupDevice=null,firmwareData=null;
+ let setupDevice=null,firmwareData=null,preparedPlugin=null;
+ function reviewPlugin(){
+  if(!setupDevice||!preparedPlugin)return;
+  firmwareData=preparedPlugin.data;
+  $('hp-license').value=preparedPlugin.license;
+  $('hp-dialog').showModal();
+ }
  function clearHpSetup(){
   setupDevice=null;firmwareData=null;
   $('hp-file').value='';$('hp-license').value='';
@@ -40,15 +46,18 @@ if(!document.getElementById('choose-printer')){
  $('hp-file').addEventListener('change',async()=>{
   const file=$('hp-file').files[0],device=setupDevice;
   $('hp-file').value='';
-  if(!device||!file||busy||loading)return;
+  if(!file||busy||loading)return;
+  preparedPlugin=null;
+  $('hp-state').textContent='';
   busy=true;update();message('Verifying the HP download on this phone…');
   try{
    const {prepareFirmware}=await import('./lj1020-setup.mjs');
    const {data,license}=await prepareFirmware(file);
    if(device!==setupDevice)return;
-   firmwareData=data;
-   $('hp-license').value=license;
-   message('');$('hp-dialog').showModal();
+   preparedPlugin={data,license};
+   $('hp-state').textContent='HP plug-in verified for this tab. Select the LaserJet to check its firmware.';
+   message('');
+   reviewPlugin();
   }catch(error){message(error.message,true);}
   finally{busy=false;update();}
  });
@@ -71,7 +80,13 @@ if(!document.getElementById('choose-printer')){
   }catch(error){
    clearHpSetup();
    const detail=error.printReport?.outputMayHaveStarted?'Firmware transfer interrupted. Wait for the printer to settle, then select it again.':error.message;
-   usbReport.error=detail;displayReport();
+   usbReport.error=detail;
+   usbReport.stage=error.printReport?.stage;
+   if(error.printReport?.outputMayHaveStarted){
+    usbReport.transfer=error.printReport.bytesSent+' firmware bytes acknowledged. Transfer incomplete.';
+    usbReport.firmware='Recheck firmware before retrying';
+   }
+   displayReport();
    printer={name:'HP LaserJet 1020',status:detail};message(detail,true);
   }finally{controller=null;busy=false;update();}
  });
@@ -87,7 +102,7 @@ if(!document.getElementById('choose-printer')){
   options('driver',(printer.choices||[]).map(key=>[key,engines[key][0]]),printer.language);
   options('paper',(caps?.papers||[]).map(p=>[p.key,p.label]),caps?.paper?.key);
   options('sides',(caps?.sides||[]).map(s=>[s,s.replaceAll('-',' ')]),caps?.side);
-  usbReport={version:'0.23',...diagnostic(device,printer),initialization:caps?'IPP capabilities read':printer.language?'Selected, awaiting job':'Unavailable',
+  usbReport={version:'0.23.1',...diagnostic(device,printer),initialization:caps?'IPP capabilities read':printer.language?'Selected, awaiting job':'Unavailable',
     access:printer.identity||caps?'Interface claimed and released':'Permission granted',transfer:'No print data sent'};
   displayReport();
  }
@@ -221,7 +236,7 @@ if(!document.getElementById('choose-printer')){
   $('printer-name').textContent = printer.name;
   $('printer-capability').textContent = printer.status || (printer.color ? 'Color and grayscale · USB printing' : 'Black and white · USB printing');
   $('usb-support').hidden=usbAvailable;
-  $('hp-setup').hidden=!setupDevice;
+  $('hp-setup').hidden=!!usbDevice||!usbAvailable;
   $('hp-choose').disabled=busy||loading;
   $('print-test').hidden=!usbDevice;
   $('choose-printer').textContent=usbDevice?'Change printer':'Select USB printer';
@@ -376,11 +391,12 @@ if(!document.getElementById('choose-printer')){
  });
  $('choose-printer').addEventListener('click', async () => {
   busy = true; update(); message('');
-  let device;
+  let device,model;
   try {
    device = await navigator.usb.requestDevice({filters:chooserFilters});
    clearHpSetup();usbDevice = null; prepared = null; $('usb-result').hidden=true;
-   const model = await selectPrinter(device);
+   model = await selectPrinter(device);
+   $('hp-setup').open=false;
    if(model.language==='ipp'){
     printer={name:model.name,status:'Checking color and paper formats over USB…'};
     update();
@@ -401,9 +417,11 @@ if(!document.getElementById('choose-printer')){
     }else model.status+=' · '+model.firmware;
     showDriver(device);
     Object.assign(usbReport,{identity:report.identity,access:'Interface claimed and released',
-      initialization:model.firmware,response:report.firmwareVersion?'FWVER '+report.firmwareVersion:'No FWVER'});
+      initialization:model.firmware,attempts:report.attempts||1,identityLength:report.identityLength,response:report.firmwareVersion?'FWVER '+report.firmwareVersion:'No FWVER'});
     displayReport();
-    if(setupDevice){message('');return;}
+    if(setupDevice){
+     update();$('hp-setup').open=true;message('');reviewPlugin();return;
+    }
    }else showDriver(device);
    usbDevice = device;
    if(/^(bjc-|escp2)/.test(model.language)){
@@ -419,8 +437,20 @@ if(!document.getElementById('choose-printer')){
   } catch (error) {
    if(device){
     clearHpSetup();usbDevice=null;
-    printer={name:device.productName || 'USB printer',status:error.message};
-    showDriver(device);usbReport.error=error.message;displayReport();
+    const hp=model?.language==='lj1020';
+    printer=hp?{...model,firmware:'Firmware status unknown',status:error.message}:
+     {name:device.productName || 'USB printer',status:error.message};
+    showDriver(device);
+    if(hp){
+     $('hp-setup').open=true;
+     const report=error.printReport;
+     usbReport.initialization='Setup incomplete';
+     usbReport.stage=report?.stage||'checking USB configuration';
+     usbReport.attempts=report?.attempts||1;
+     usbReport.identityLength=report?.identityLength;
+     usbReport.cleanupWarning=report?.cleanupWarning;
+    }
+    usbReport.error=error.message;displayReport();
     message('Printing unavailable. '+error.message,true);
    }else if(error.name!=='NotFoundError')message(usbErrorMessage(error),true);
   } finally { busy = false; update(); preview(); }
@@ -605,11 +635,11 @@ if(!document.getElementById('choose-printer')){
   catch(e){error=e;report=e.report;}
   finally{busy=false;update();
    if(report){
-    usbReport={version:'0.23',manufacturer:report.manufacturer,name:report.name,vendorId:report.vendorId,
+    usbReport={version:'0.23.1',manufacturer:report.manufacturer,name:report.name,vendorId:report.vendorId,
       productId:report.productId,interfaces:report.interfaces,access:report.access?'Claimed':'Unavailable',error:error?.name};
     displayReport();
    }
-   result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.23',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
+   result(error?'USB access not verified':'USB access verified',error?usbErrorMessage(error):(report.name+' opened successfully. Use Select USB printer to check model support.'),JSON.stringify({version:'0.23.1',name:report?.name,vendorId:report?.vendorId,productId:report?.productId,interfaces:report?.interfaces,access:!!report?.access,error:error?.name,cleanup:report?.cleanupWarning},null,2));}
  });
  $('copy-diagnostics').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('usb-diagnostics').value);message('Connection details copied.');}catch{$('usb-diagnostics').focus();$('usb-diagnostics').select();message('Select and copy the details above.');}});
  $('usb-support').textContent=usbAvailable?'':'USB is unavailable in this browser. Open this HTTPS site directly in Android Chrome.';

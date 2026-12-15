@@ -5,8 +5,27 @@ export function matchesPrinter(device){try { identifyPrinter(device); return tru
 export function sendTestJob(device,bytes,options={}){
  return session(device,bytes,options,false);
 }
-export function checkLj1020(device,signal){
- return session(device,null,{language:'lj1020',signal},true);
+// Remember only a successfully verified read size for this USB device.
+const identityLengths=new WeakMap();
+export async function checkLj1020(device,signal){
+ const options={language:'lj1020',signal};
+ try{
+  return await session(device,null,options,true);
+ }catch(error){
+  const report=error.printReport;
+  if(error.name!=='TimeoutError'||report?.stage!=='reading the printer ID'||
+     report.cleanupWarning||device.opened||signal?.aborted)throw error;
+  // Some USB stacks stall on a large control read. Never retry a write.
+  const identityLength=report.identityLength===1024?256:1024;
+  try{
+   const retry=await session(device,null,{...options,identityLength},true);
+   retry.attempts=2;
+   return retry;
+  }catch(second){
+   if(second.printReport)second.printReport.attempts=2;
+   throw second;
+  }
+ }
 }
 export async function loadLj1020Firmware(device,data,signal){
  const {verifyFirmware}=await import('./lj1020-setup.mjs');
@@ -29,15 +48,16 @@ async function readPort(device,target){
   !(bits&8)?'Printer reports an error. Check the panel, paper path and cover.':null;
  return {bits,fault,message:fault||'Online, no error reported'};
 }
-async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,language='spl'},statusOnly,firmware=false){
+async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,language='spl',identityLength=identityLengths.get(device)??1024},statusOnly,firmware=false){
  const report={bytesSent:0,totalBytes:bytes?.length||0,transferComplete:false,cleanupWarning:null};
  let target;
  let claimed=false,attempted=false,attemptedOpen=false,finished=false;
  const checkAbort=()=>{if(signal?.aborted)throw new DOMException('Stopped by user','AbortError');};
- async function bounded(operation){
+ async function bounded(operation,stage='communicating with the printer'){
+  report.stage=stage;
   checkAbort();let timer,abortHandler;
   try{return await Promise.race([Promise.resolve().then(operation),new Promise((_,reject)=>{
-   timer=setTimeout(()=>reject(new DOMException('USB operation timed out','TimeoutError')),timeoutMs);
+   timer=setTimeout(()=>reject(new DOMException('USB timed out while '+stage+'. Reconnect the USB cable and select the printer again.','TimeoutError')),timeoutMs);
    abortHandler=()=>reject(new DOMException('Stopped by user','AbortError'));
    signal?.addEventListener('abort',abortHandler,{once:true});
   })]);}finally{clearTimeout(timer);signal?.removeEventListener('abort',abortHandler);}
@@ -61,11 +81,11 @@ async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,la
   const alt=iface?.alternates.find(a=>a.alternateSetting===target.alternate && a.interfaceClass===7 && a.interfaceProtocol===target.protocol);
   if(!alt?.endpoints.some(e=>e.direction==='out'&&e.type==='bulk'&&e.endpointNumber===target.output))throw new Error('The printer interface differs from the verified profile. No data was sent.');
   attemptedOpen=true;
-  await bounded(async()=>{await device.open();if(finished&&device.opened)await device.close();});
-  if(device.configuration?.configurationValue!==target.configuration)await bounded(()=>device.selectConfiguration(target.configuration));
-  await bounded(()=>device.claimInterface(target.interface));claimed=true;
+  await bounded(async()=>{await device.open();if(finished&&device.opened)await device.close();},'opening the printer');
+  if(device.configuration?.configurationValue!==target.configuration)await bounded(()=>device.selectConfiguration(target.configuration),'selecting the USB configuration');
+  await bounded(()=>device.claimInterface(target.interface),'claiming the USB interface');claimed=true;
   const current=device.configuration.interfaces.find(i=>i.interfaceNumber===target.interface);
-  if(current.alternate.alternateSetting!==target.alternate)await bounded(()=>device.selectAlternateInterface(target.interface,target.alternate));
+  if(current.alternate.alternateSetting!==target.alternate)await bounded(()=>device.selectAlternateInterface(target.interface,target.alternate),'selecting the USB interface');
   const active=device.configuration.interfaces.find(i=>i.interfaceNumber===target.interface)?.alternate;
   if(active?.alternateSetting!==target.alternate||active.interfaceClass!==7||active.interfaceProtocol!==target.protocol||
     !active.endpoints.some(e=>e.type==='bulk'&&e.direction==='out'&&e.endpointNumber===target.output))
@@ -75,8 +95,11 @@ async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,la
     throw Error('HP LaserJet 1020 interface changed. Select the printer again.');
    const {firmwareState}=await import('./lj1020-setup.mjs');
    report.interface=target;
-   report.identity=await bounded(()=>identity(device,target));
+   report.identityLength=identityLength;
+   report.identity=await bounded(()=>identity(device,target,identityLength),'reading the printer ID');
+   report.stage='checking the firmware version';
    report.firmwareVersion=firmwareState(report.identity);
+   identityLengths.set(device,identityLength);
    if(statusOnly)return report;
    if(firmware&&report.firmwareVersion)throw Error('HP firmware is already loaded. Select the printer again.');
    if(!firmware&&!report.firmwareVersion)throw Error('HP firmware is missing. Select the LaserJet again to load firmware.');
@@ -97,7 +120,7 @@ async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,la
   }
   while(report.bytesSent<bytes.length){
    checkAbort();const chunk=bytes.subarray(report.bytesSent,report.bytesSent+16384);attempted=true;
-   const result=await bounded(()=>device.transferOut(target.output,chunk));
+   const result=await bounded(()=>device.transferOut(target.output,chunk),firmware?'sending firmware':'sending print data');
    if(result.status==='stall'&&device.clearHalt){
     await bounded(()=>device.clearHalt('out',target.output));
     throw Error((language==='mf3010'?'MF3010 ':'')+'USB output stalled. The halt was cleared. Check the printer before retrying.');

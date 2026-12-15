@@ -10,18 +10,19 @@ const server=spawn(process.execPath,['scripts/preview.mjs'],{env:{...process.env
 let browser;
 try{
   await once(server.stdout,'data');
-  browser=await chromium.launch({channel:'chrome',headless:true});
+  browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),headless:true});
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
     const a={alternateSetting:0,interfaceClass:7,interfaceSubclass:1,interfaceProtocol:2,
-      endpoints:[{direction:'out',type:'bulk',endpointNumber:1},{direction:'in',type:'bulk',endpointNumber:2}]};
+      endpoints:[{direction:'out',type:'bulk',endpointNumber:1},{direction:'in',type:'bulk',endpointNumber:1}]};
     const config={configurationValue:1,interfaces:[{interfaceNumber:0,alternate:a,alternates:[a]}]};
     window.writes=[];
     const device={configuration:config,configurations:[config],vendorId:0x03f0,productId:0x2b17,productName:'HP LaserJet 1020',
       async open(){this.opened=true;},async close(){this.opened=false;},async claimInterface(){},async releaseInterface(){},
       async controlTransferIn(){
+        if(window.stalled)return new Promise(()=>{});
         const b=new TextEncoder().encode('00MFG:Hewlett-Packard;MDL:HP LaserJet 1020;CMD:ACL;'+(window.ready?'FWVER:20050309;':''));
         const data=new DataView(b.buffer);data.setUint16(0,b.length);return {data,status:'ok'};
       },
@@ -36,6 +37,17 @@ try{
   await context.setOffline(true);
   await page.reload();
   const idle=()=>page.waitForFunction(()=>!document.querySelector('#choose-printer').disabled);
+  await page.evaluate(()=>{
+    window.stalled=true;
+    const timer=window.setTimeout.bind(window);
+    window.setTimeout=(fn,ms,...args)=>timer(fn,ms===15000?25:ms,...args);
+  });
+  await page.click('#choose-printer');await idle();
+  assert.match(await page.textContent('#driver-info'),/experimental.*reading the printer ID/);
+  assert.ok(await page.isVisible('#hp-choose'));
+  assert.equal(await page.isVisible('#print-test'),false);
+  assert.equal(await page.evaluate(()=>window.writes.length),0);
+  await page.evaluate(()=>{window.stalled=false;});
   await page.click('#choose-printer');await idle();
   assert.ok(await page.isVisible('#hp-setup'),await page.textContent('#message'));
   assert.equal(await page.isVisible('#print-test'),false);

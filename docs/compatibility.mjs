@@ -85,11 +85,11 @@ export function chooseDriver(device,language){
   s.language=language;
   return discovered(device);
 }
-export async function identity(device,target){
+export async function identity(device,target,length=1024){
   const value=[...device.configurations].findIndex(c=>c.configurationValue===target.configuration);
   if(value<0)throw Error('USB configuration changed.');
   const result=await device.controlTransferIn({requestType:'class',recipient:'interface',request:0,value,
-    index:(target.interface<<8)|target.alternate},1024);
+    index:(target.interface<<8)|target.alternate},length);
   if(result.status!=='ok')throw Error('Printer identification unavailable.');
   return parseDeviceId(result.data);
 }

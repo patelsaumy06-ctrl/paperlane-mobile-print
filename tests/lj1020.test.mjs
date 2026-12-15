@@ -96,3 +96,41 @@ test('unknown identity, firmware and nonmatching plug-in fail closed',async()=>{
   await assert.rejects(checkLj1020(device),/unavailable/);
   assert.equal(device.writes.length,0);assert.equal(device.opened,false);
 });
+
+test('1020 retries only a closed read-only ID timeout and remembers the successful length',async()=>{
+  const device=usb();
+  device.configuration.interfaces[0].alternate.endpoints[1].endpointNumber=1;
+  const read=device.controlTransferIn;
+  const lengths=[];
+  let closes=0;
+  device.close=async()=>{device.opened=false;closes++;};
+  device.controlTransferIn=async function(request,length){
+    lengths.push(length);
+    if(length===1024)throw new DOMException('Read timeout','TimeoutError');
+    assert.ok(closes>0);
+    return read.call(this,request);
+  };
+  assert.equal((await checkLj1020(device)).attempts,2);
+  device.ready=true;
+  assert.equal((await checkLj1020(device)).firmwareVersion,'20050309');
+  assert.deepEqual(lengths,[1024,256,256]);
+  assert.equal(device.writes.length,0);
+  assert.equal(device.opened,false);
+});
+
+test('1020 stops after two ID timeouts and never retries a claim or write',async()=>{
+  for(const [method,stage,count] of [
+    ['controlTransferIn','reading the printer ID',2],
+    ['claimInterface','claiming the USB interface',1],
+    ['transferOut','sending print data',1]
+  ]){
+    const device=usb();
+    device.ready=true;
+    let calls=0;
+    device[method]=async()=>{calls++;throw new DOMException('Timeout','TimeoutError');};
+    const action=method==='transferOut'?sendTestJob(device,buildLjJob([empty],1),{language:'lj1020'}):checkLj1020(device);
+    await assert.rejects(action,error=>error.printReport.stage===stage);
+    assert.equal(calls,count);
+    assert.equal(device.opened,false);
+  }
+});
