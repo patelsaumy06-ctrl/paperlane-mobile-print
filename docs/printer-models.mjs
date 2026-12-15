@@ -46,6 +46,13 @@ export function identifyPrinter(device) {
     return {name:'Canon MF3010',language:'mf3010',color:false,
       status:'Experimental UFR II LT · A4 plain paper · Test one sheet first. Physical output unverified.'};
   }
+  const lj1020=/^(?:HP\s+)?LaserJet\s+1020(?:\s+Plus)?(?:\s+Series)?$/i;
+  if(device.vendorId===0x03f0&&(device.productId===0x2b17||lj1020.test(name))){
+    if(device.productId!==0x2b17||name&&!lj1020.test(name))
+      throw Error('HP LaserJet 1020 needs USB ID 03f0:2b17 and a matching model name. Export the USB report.');
+    return {name:name||'HP LaserJet 1020',language:'lj1020',protocol:'ZjStream',inkjet:true,monoRaster:true,color:false,
+      firmware:'Check after each power-on',status:'Experimental ZjStream · 600 dpi · A4 plain paper'};
+  }
   const ipp=homeInterface(device);
   // Keep existing direct profiles when their raw printer interface is available.
   const direct=!ipp||printerInterfaces(device).some(i=>[1,2].includes(i.protocol)&&i.output!==null);
@@ -90,6 +97,11 @@ export function printInterface(device, language) {
     const entry = config?.interfaces.find(i => i.interfaceNumber === iface.interface);
     return entry?.alternates.some(a => a.alternateSetting === iface.alternate && a.interfaceSubclass === 1);
   });
+  if(language==='lj1020'){
+    const bidirectional=interfaces.filter(i=>i.protocol===2&&i.input>0);
+    if(bidirectional.length!==1)throw Error('HP LaserJet 1020 requires a bidirectional printer interface with bulk IN and OUT. Export the USB report.');
+    return bidirectional[0];
+  }
   const target = interfaces.find(iface => iface.protocol === 2) || interfaces[0];
   if (!target) throw Error('This printer needs a USB printer-class interface with a bulk output endpoint.');
   return target;

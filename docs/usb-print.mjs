@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-import {verifyIdentity} from './compatibility.mjs';
-import {printInterface, identifyPrinter} from './printer-models.mjs?v=21';
+import {identity,verifyIdentity} from './compatibility.mjs';
+import {printInterface, identifyPrinter} from './printer-models.mjs?v=23';
 export function matchesPrinter(device){try { identifyPrinter(device); return true; } catch { return false; }}
 export function sendTestJob(device,bytes,options={}){
  return session(device,bytes,options,false);
+}
+export function checkLj1020(device,signal){
+ return session(device,null,{language:'lj1020',signal},true);
+}
+export async function loadLj1020Firmware(device,data,signal){
+ const {verifyFirmware}=await import('./lj1020-setup.mjs');
+ const copy=new Uint8Array(data);
+ await verifyFirmware(copy);
+ return session(device,copy,{language:'lj1020',signal},false,true);
 }
 export function checkMf3010Status(device,signal){
  return session(device,null,{language:'mf3010',signal},true);
@@ -20,7 +29,7 @@ async function readPort(device,target){
   !(bits&8)?'Printer reports an error. Check the panel, paper path and cover.':null;
  return {bits,fault,message:fault||'Online, no error reported'};
 }
-async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,language='spl'},statusOnly){
+async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,language='spl'},statusOnly,firmware=false){
  const report={bytesSent:0,totalBytes:bytes?.length||0,transferComplete:false,cleanupWarning:null};
  let target;
  let claimed=false,attempted=false,attemptedOpen=false,finished=false;
@@ -37,6 +46,10 @@ async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,la
   target = printInterface(device, language);
   if(!statusOnly){
    if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>32*1024*1024)throw new Error('Print job is empty or exceeds 32 MB. Choose fewer pages.');
+   if(language==='lj1020'&&!firmware){
+    const {inspectLjJob}=await import('./lj1020.mjs');
+    inspectLjJob(bytes);
+   }
    if(language==='mf3010'){
     const {inspectMf3010Job}=await import('./mf3010.mjs');
     inspectMf3010Job(bytes);
@@ -57,6 +70,17 @@ async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,la
   if(active?.alternateSetting!==target.alternate||active.interfaceClass!==7||active.interfaceProtocol!==target.protocol||
     !active.endpoints.some(e=>e.type==='bulk'&&e.direction==='out'&&e.endpointNumber===target.output))
     throw Error('The active USB printer endpoint changed. Reconnect and select the printer again.');
+  if(language==='lj1020'){
+   if(active.interfaceSubclass!==1||!active.endpoints.some(e=>e.type==='bulk'&&e.direction==='in'&&e.endpointNumber===target.input))
+    throw Error('HP LaserJet 1020 interface changed. Select the printer again.');
+   const {firmwareState}=await import('./lj1020-setup.mjs');
+   report.interface=target;
+   report.identity=await bounded(()=>identity(device,target));
+   report.firmwareVersion=firmwareState(report.identity);
+   if(statusOnly)return report;
+   if(firmware&&report.firmwareVersion)throw Error('HP firmware is already loaded. Select the printer again.');
+   if(!firmware&&!report.firmwareVersion)throw Error('HP firmware is missing. Select the LaserJet again to load firmware.');
+  }
   if(identifyPrinter(device).identity)await bounded(()=>verifyIdentity(device,target,language));
   if(language==='mf3010'){
    printInterface(device,language);
@@ -94,7 +118,7 @@ async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,la
   // A timed-out write may still be pending: close first on failure to abort it.
   // Never retry ambiguous writes or reset printer firmware.
   async function cleanup(operation){let timer;try{await Promise.race([Promise.resolve().then(operation),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('cleanup timeout')),2000);})]);}catch{report.cleanupWarning='Unplug and reconnect the USB cable before another attempt.';}finally{clearTimeout(timer);}}
-  if((report.transferComplete||(!attempted&&report.port))&&claimed)await cleanup(()=>device.releaseInterface(target.interface));
+  if((report.transferComplete||(!attempted&&(report.port||report.identity)))&&claimed)await cleanup(()=>device.releaseInterface(target.interface));
   if(attemptedOpen&&device.opened)await cleanup(()=>device.close());
  }
 }

@@ -7,11 +7,11 @@ Counts include series names and regional descriptors. They do not count distinct
 |Status|All entries|Requested models|
 |---|---:|---:|
 |verified|1|0|
-|experimental|1788|42|
+|experimental|1790|44|
 |partial|0|0|
 |driverless|0|0|
 |unsupported|52|52|
-|blocked|18|18|
+|blocked|16|16|
 
 |Manufacturer|Model|Language|Driver|Status|Remaining requirement|
 |---|---|---|---|---|---|
@@ -63,8 +63,8 @@ Counts include series names and regional descriptors. They do not count distinct
 |Canon|G670|unknown|—|unsupported|Need exact Canon profile or on-device series descriptor|
 |Canon|GX6070|unknown|—|unsupported|Need exact Canon profile or on-device series descriptor|
 |Canon|GX7070|unknown|—|unsupported|Need exact Canon profile or on-device series descriptor|
-|HP|LaserJet 1020|ZjStream|—|blocked|A powered-on printer requires firmware. Paperlane includes no HP firmware or ZjStream loader.|
-|HP|LaserJet 1020 Plus|ZjStream|—|blocked|A powered-on printer requires firmware. Paperlane includes no HP firmware or ZjStream loader.|
+|HP|LaserJet 1020|ZjStream|lj1020|experimental|Needs FWVER or user-supplied HP plug-in|
+|HP|LaserJet 1020 Plus|ZjStream|lj1020|experimental|Needs FWVER or user-supplied HP plug-in|
 |HP|LaserJet P1005|Host-based|—|blocked|The printer needs model-specific firmware and a host raster driver.|
 |HP|LaserJet P1102|Host-based|—|blocked|This LaserJet needs a matching host raster driver. DeskJet data is incompatible.|
 |HP|LaserJet P1106|Host-based|—|blocked|This LaserJet needs a matching host raster driver. DeskJet data is incompatible.|

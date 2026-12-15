@@ -24,7 +24,8 @@ const knownIds={'Canon MF3010':'2759','Samsung SCX-4650 4x21S':'345b','Canon G20
  'HP LaserJet P1108':'002a','HP LaserJet M1136':'042a','HP LaserJet M126NW':'222a'};
 function direct(brand,model){
   const mf=model==='MF3010',scx=model==='SCX-4650 4x21S';
-  const vendorId=vendors[brand],productId=mf?0x2759:scx?0x345b:undefined;
+  const lj=brand==='HP'&&/^LaserJet 1020( Plus)?$/.test(model);
+  const vendorId=vendors[brand],productId=lj?0x2b17:mf?0x2759:scx?0x345b:undefined;
   const alt={interfaceClass:7,interfaceSubclass:1,interfaceProtocol:2,alternateSetting:0,
     endpoints:[{endpointNumber:scx?2:1,direction:'out',type:'bulk'},{endpointNumber:2,direction:'in',type:'bulk'}]};
   const configurations=[{configurationValue:1,interfaces:[{interfaceNumber:1,alternates:[alt]}]}];
@@ -43,6 +44,7 @@ function metadata(language){
   if(language?.startsWith('pcl3gui'))return ['PCL3GUI','HPLIP',language.endsWith('600')?600:300,'RGB mode 10'];
   if(language?.startsWith('escpr'))return ['ESC/P-R','Epson PPD',360,'RGB / pixel runs'];
   if(language==='spl'||language?.startsWith('qpdl'))return ['QPDL v3','SpliX',600,'mono 0x11'];
+  if(language==='lj1020')return ['ZjStream','foo2zjs reference',600,'mono JBIG'];
   if(language==='mf3010')return ['UFR II LT','Canon filter comparison', '600x400','mono JBIG'];
   if(language==='brlaser')return ['Brother HBP','brlaser',600,'mono 1030'];
   if(language)return [language,'legacy specification','150 input','Flate'];
@@ -71,11 +73,11 @@ function register(brand,model,target=false){
   rows.set(key,{brand,model,series,aliases:brand==='Canon'?regional[model]:undefined,target,category,status,vid:hex(vendors[brand]),pid:knownIds[key]||ids.join(' '),
     protocol:protocol||limit?.protocol,driver:p?.language,source,builtIn:!!p,driverless:'probe required',
     automated:p?'descriptor + engine family':'no print test',physical:verified?'owner printed':'unconfirmed',
-    color:p?.color,dpi,paper:p?'A4':'',sides:p?'simplex':'',raster,firmware:limit?.firmware,
-    interface:p?.language==='mf3010'?'1/1/0 OUT1 IN2':verified?'1/1/0 OUT2':p?'7/1/1 or 7/1/2 bulk OUT':'',
-    ieee1284:p?.language==='brlaser'?'Brother PJL,HBP Type1':'',margins:source==='Epson PPD'?'8.4 pt':source==='brlaser'?'8/8/8/16 pt':'',
+    color:p?.color,dpi,paper:p?'A4':'',sides:p?'simplex':'',raster,firmware:p?.language==='lj1020'?'Power-on HP firmware required':limit?.firmware,
+    interface:p?.language==='lj1020'?'7/1/2 bulk IN and OUT':p?.language==='mf3010'?'1/1/0 OUT1 IN2':verified?'1/1/0 OUT2':p?'7/1/1 or 7/1/2 bulk OUT':'',
+    ieee1284:p?.language==='lj1020'?'HP LaserJet 1020 ACL FWVER':p?.language==='brlaser'?'Brother PJL,HBP Type1':'',margins:source==='Epson PPD'?'8.4 pt':source==='brlaser'?'8/8/8/16 pt':'',
     license:p?'GPL-2.0-only app (see notices)':'',
-    limitation:limit?.reason||(verified?'Only tested configuration':p?'Check one printed sheet':missing(brand,model))});
+    limitation:p?.language==='lj1020'?'Needs FWVER or user-supplied HP plug-in':limit?.reason||(verified?'Only tested configuration':p?'Check one printed sheet':missing(brand,model))});
 }
 for(const [brand,names,prefix=''] of targets)for(const model of names.split(' '))register(brand,prefix+model.replaceAll('_',' '),true);
 for(const [brand,models] of Object.entries({

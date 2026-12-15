@@ -55,7 +55,7 @@ test('strict model coverage, USB ID fallback and exclusions',()=>{
     assert.throws(()=>identifyPrinter({...d,productName:name+'X-invalid'}));
   }
   assert.equal(identifyPrinter({vendorId:0x04a9,productId:0x183b}).language,'bjc-G3000-series');
-  for(const [vendorId,productName] of [[0x04a9,'LBP2900B'],[0x04e8,'ML-1676P'],[0x03f0,'LaserJet 1020'],[0x04b8,'M1050']])
+  for(const [vendorId,productName] of [[0x04a9,'LBP2900B'],[0x04e8,'ML-1676P'],[0x04b8,'M1050']])
     assert.throws(()=>identifyPrinter({vendorId,productName}));
 });
 test('IEEE 1284 choices are device bound, redacted and checked again before output',async()=>{

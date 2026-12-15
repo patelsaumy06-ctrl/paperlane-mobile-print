@@ -1,5 +1,13 @@
-Paperlane mobile v0.22 application/encoder code: GPL-2.0-only. See COPYING.txt.
+Paperlane mobile v0.23 application/encoder code: GPL-2.0-only. See COPYING.txt.
 Complete mobile source: https://github.com/patelsaumy06-ctrl/paperlane-mobile-print (includes tests and preview server).
+
+LaserJet 1020 uses a separate JBIG-KIT 2.1 module with the same source
+and license listed below. Build with npm run build:lj1020. The driver
+uses the OpenPrinting foo2zjs model 1 format as its reference (GPLv2,
+Rick Richardson and contributors). See drivers/LJ1020.md.
+https://github.com/OpenPrinting/foo2zjs
+HP firmware is separate. Paperlane does not distribute any HP plug-in.
+The original HP license is displayed from the selected archive before use.
 
 MF3010 WebAssembly includes JBIG-KIT 2.1, Copyright 1995-2014 Markus Kuhn.
 https://www.cl.cam.ac.uk/~mgk25/jbigkit/

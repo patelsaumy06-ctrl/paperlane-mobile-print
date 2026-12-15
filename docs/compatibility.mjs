@@ -47,7 +47,7 @@ export function parseDeviceId(view){
     const index=field.indexOf(':');
     if(index<1)continue;
     const key=field.slice(0,index).trim().toUpperCase(),k=names[key]||key;
-    if(!['MFG','MDL','CMD','CID'].includes(k))continue;
+    if(!['MFG','MDL','CMD','CID','FWVER'].includes(k))continue;
     const value=field.slice(index+1).trim();
     if(!/^[\x20-\x7e]+$/.test(value)||fields[k]&&fields[k]!==value)throw Error('Invalid device identification.');
     fields[k]=value;
@@ -85,7 +85,7 @@ export function chooseDriver(device,language){
   s.language=language;
   return discovered(device);
 }
-async function identity(device,target){
+export async function identity(device,target){
   const value=[...device.configurations].findIndex(c=>c.configurationValue===target.configuration);
   if(value<0)throw Error('USB configuration changed.');
   const result=await device.controlTransferIn({requestType:'class',recipient:'interface',request:0,value,
@@ -139,7 +139,7 @@ export function diagnostic(device,model){
       i.alternates.filter(a=>a.interfaceClass===7).map(a=>({configuration:c.configurationValue,interface:i.interfaceNumber,
         alternate:a.alternateSetting,endpoints:a.endpoints.map(e=>({direction:e.direction,type:e.type,number:e.endpointNumber,packetSize:e.packetSize}))})))),
     identity:sessions.get(device)?.id,driver:model?.language,
-    protocol:model?.capabilities?.format||engines[model?.language]?.[0]||model?.language||limit?.protocol,
+    protocol:model?.protocol||model?.capabilities?.format||engines[model?.language]?.[0]||model?.language||limit?.protocol,
     compatibility:!model?.language?(limit?'blocked':'unsupported'):model.language==='spl'?'verified':model.capabilities?'driverless':'experimental',
-    firmware:limit?.firmware||'No firmware supplied',description:model?.status};
+    firmware:model?.firmware||limit?.firmware||'No firmware supplied',description:model?.status};
 }

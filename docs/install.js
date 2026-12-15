@@ -45,6 +45,17 @@ async function setup(){
   status('Checking offline files…');
   try{
     registration=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+    function showUpdate(){
+      if(registration.waiting&&registration.active){
+        status('Update ready. Close all Paperlane windows and reopen.',true);
+      }
+    }
+    function watch(){
+      const next=registration.installing;
+      if(next)next.addEventListener('statechange',showUpdate);
+    }
+    registration.addEventListener('updatefound',watch);
+    watch();
     if(!registration.active){
       status('Saving for offline use…');
       const worker=registration.installing||registration.waiting;
@@ -60,6 +71,7 @@ async function setup(){
     const active=registration.active;
     if(!active||!await verify(active))throw Error('Incomplete cache');
     status('Ready offline',true);
+    showUpdate();
   }catch{
     working=false;
     status(navigator.onLine?'Offline setup incomplete':'Connect to finish setup');

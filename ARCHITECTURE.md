@@ -1,5 +1,5 @@
 # Mobile-only architecture
-Version 0.22.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
+Version 0.23.0. Static HTML/CSS/modules with self-hosted PDF.js; no upload backend, account service, desktop companion or external phone app.
 
 ## Document pipeline
 File validation → local PDF.js or ImageBitmap rendering → preview and USB selection → page and copy validation → sequential rasterization → encoding for the selected printer → review → confirmed USB transfer.
@@ -13,6 +13,10 @@ The MF3010 profile uses the shared page plan, clipped PDF.js and image rendering
 Color documents use a 1240 × 1754 pixel canvas with a 31-pixel margin. Classic laser and office profiles send a PDF with PJL framing or a PostScript job. IPP uses a plain PDF, PWG Raster resampled to the negotiated resolution or a JPEG for each sheet. Grayscale conversion runs locally.
 
 spl-test.mjs retains the hardware-tested fixed-page encoder: 600 dpi QPDL v3, 4864-pixel width, 128-row bands, byte-column transpose/invert, algorithm 0x11 run/literal compression, explicit little-endian fields, checksums and one-page end records. Document mode feeds this encoder arbitrary packed pixels. No Samsung binaries or firmware are included.
+
+## LaserJet power-on setup
+
+The 1020 session queries the printer-class ID at selection and again after claiming the print interface. Only a matching ACL device with a firmware version can receive validated ZjStream jobs. A separate user-confirmed setup operation checks the pinned HP payload and refuses to overwrite an initialized session. The app does not store firmware. A fresh selection after initialization is mandatory. See [LaserJet 1020](drivers/LJ1020.md).
 
 ## USB language negotiation
 

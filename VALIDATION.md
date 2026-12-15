@@ -1,5 +1,11 @@
 # Validation
 
+## LaserJet 1020 release 0.23
+
+The [hardware checklist](drivers/LJ1020.md) covers a cold printer, HP archive selection, confirmation, re-selection, a first test sheet and offline operation. No LaserJet hardware print has been confirmed.
+
+Automated checks passed for 113 Node tests including the 96-test USB subset, the generated inventory, syntax and 254 manifest entries. The 1020 encoder matched five full reference job hashes after timestamp normalization. A simulated USB device in offline Chrome exercised the wrong-file rejection, verification of the actual HP archive, license display, cancellation, simulated firmware transfer, re-selection with FWVER, a test page, PNG, JPEG, two-page PDF and two collated copies. The existing offline MF3010 and expansion Chrome regressions passed as well.
+
 ## Expansion 0.22
 
 Automated checks on 15 December 2026 passed. The 109 Node tests include the 92-test USB subset. The syntax, generated inventory and 251-entry asset manifest checks passed. The manifest contains one optional Gutenprint module. The browser tests run in headless desktop Chrome at 390 × 844 with a simulated USB device. The MF3010 scenario exercised offline JBIG generation, test sheet, image/PDF batch, copies and cancellation. The expansion scenario confirmed the deferred module was absent on clean install, saved on first selection and usable after offline reload. MG3010, M100, DCP-L2520D and manual PCL XL selection reached the expected stream headers. These runs did not use a cable, Android hardware or physical printers.

@@ -1,11 +1,15 @@
 # Paperlane mobile
-Version 0.22.0 (local development build). Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.23.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
 
 ## Compatibility and field tests
 
 [Requested printers](REQUESTED.md) · [All descriptor profiles](PRINTERS.csv) · [Evidence and constraints](COMPATIBILITY.md) · [Test procedure](VALIDATION.md) · [Changes by file](EXPANSION.md)
 
 Only the Samsung 04e8:345b has owner-confirmed paper output. All newly encoded formats need physical checks. Select the USB device and expand **USB setup & compatibility**. If the device reports more than one compatible language, that section offers a choice. **Export USB report** saves local JSON. Check the printer panel and actual paper before retrying.
+
+## HP LaserJet 1020 and 1020 Plus
+
+The experimental 600 dpi A4 driver requires USB 03f0:2b17. Select the printer. If firmware is missing, follow the prompt to save HP's separate HPLIP 3.24.4 plug-in and choose that file on your phone. Paperlane checks the original archive locally and displays the HP license before asking to send the firmware. After initialization, keep the printer on and select it again. Print one test sheet first. See the [Android setup, reference jobs and build instructions](drivers/LJ1020.md). The LaserJet Tank 1020 uses a different driver.
 
 ## Canon MF3010 experimental support
 The MF3010 driver matches Canon USB 04a9:2759 and the documented bidirectional printer interface. Select the printer, open **USB setup & compatibility**, and use **Check MF3010 status** before printing one test sheet. Plain A4 only. Text uses black-and-white thresholding and Photo uses dithered grayscale. Choose 300 or 600 dpi for rendering. Both feed the same 600 × 400 printer raster measured in Canon's plain-paper output.
