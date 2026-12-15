@@ -141,7 +141,7 @@ for(const [vendor,name,format] of [[0x03f0,'HP DeskJet','application/pdf'],[0x04
     }else assert.deepEqual([...file],[255,216,255,217]);
   });
 }
-test('no unverified protocol, one-way USB, unsupported color, format or A4 fallback',()=>{
+test('no unverified protocol, one-way USB, unsupported color, format or raster fallback',()=>{
   const d=fake(0x03f0,'DeskJet','image/jpeg');
   d.configurations[0].interfaces[0].alternates[1].endpoints.pop();
   assert.equal(homeInterface(d),null);
@@ -152,7 +152,7 @@ test('no unverified protocol, one-way USB, unsupported color, format or A4 fallb
   attrs.set('document-format-supported',['image/pwg-raster']);
   assert.throws(()=>homeCapabilities(attrs),/format/);
   attrs.set('media-supported',['na_letter_8.5x11in']);
-  assert.throws(()=>homeCapabilities(attrs),/A4/);
+  assert.throws(()=>homeCapabilities(attrs),/format/);
 });
 test('rejected sheet stops subsequent requests and retains partial results',async()=>{
   const d=fake(0x04b8,'EcoTank','image/jpeg',{rejectAt:3});

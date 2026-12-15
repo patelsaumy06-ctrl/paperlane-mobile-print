@@ -8,7 +8,12 @@ const urls=new Map(Object.keys(assets).map(name=>[new URL(name,scope).href,name]
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   // Install only a complete release. A failed update leaves the active one intact.
   const cache=await caches.open(cacheName);
-  const keys=[...urls.keys()];
+  // The large optional Gutenprint module is integrity-checked on first selection.
+  const moduleUrl=new URL('inkjet.wasm',scope).href;
+  const previous=(await caches.keys()).filter(name=>name.startsWith(prefix)&&name!==cacheName);
+  let used=false;
+  for(const name of previous)if(await (await caches.open(name)).match(moduleUrl)){used=true;break;}
+  const keys=[...urls.keys()].filter(url=>used||url!==moduleUrl);
   for(let i=0;i<keys.length;i+=12){
     await cache.addAll(keys.slice(i,i+12).map(url=>new Request(url,{
       cache:'reload',integrity:assets[urls.get(url)],credentials:'omit'
@@ -142,7 +147,7 @@ self.addEventListener('message',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(cacheName);
     const saved=new Set((await cache.keys()).map(request=>request.url));
-    const missing=[...urls.keys()].filter(url=>!saved.has(url));
+    const missing=[...urls.keys()].filter(url=>urls.get(url)!=='inkjet.wasm'&&!saved.has(url));
     try{
       for(let i=0;i<missing.length;i+=12)
         await cache.addAll(missing.slice(i,i+12).map(url=>new Request(url,{integrity:assets[urls.get(url)]})));

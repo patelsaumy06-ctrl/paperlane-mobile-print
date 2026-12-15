@@ -1,16 +1,23 @@
 // PWG 5102.4, network byte order, chunky 8-bit sRGB or sGray.
+import {a4} from './media.mjs';
 import {join} from './ipp-codec.mjs';
 import {MAX_JOB_BYTES} from './document-core.mjs';
 
-export function rasterHeader(width,height,dpi,sheets,channels=3){
+export function rasterHeader(width,height,dpi,sheets,channels=3,paper=a4,apple=false){
+  if(apple){
+    const header=new Uint8Array(32),view=new DataView(header.buffer);
+    header.set([channels*8,channels===3?1:0,1]);
+    view.setUint32(12,width);view.setUint32(16,height);view.setUint32(20,dpi);
+    return header;
+  }
   const header=new Uint8Array(1796), view=new DataView(header.buffer);
   const set=(offset,value)=>view.setUint32(offset,value);
   header.set(new TextEncoder().encode('PwgRaster'));
-  set(276,dpi);set(280,dpi);set(340,1);set(352,595);set(356,841);
+  set(276,dpi);set(280,dpi);set(340,1);set(352,paper.width*72/25.4);set(356,paper.height*72/25.4);
   set(372,width);set(376,height);set(384,8);set(388,8*channels);set(392,width*channels);
   set(400,channels===1?18:19);set(420,channels);set(452,sheets);set(456,1);set(460,1);
   set(472,width);set(476,height);
-  header.set(new TextEncoder().encode('iso_a4_210x297mm'),1732);
+  header.set(new TextEncoder().encode(paper.key),1732);
   return header;
 }
 // PackBits counts apply to full pixels, not individual channels.
@@ -34,11 +41,11 @@ export function packRgbLine(rgb,repeat,channels=3){
   }
   return out.slice(0,dst);
 }
-export async function rasterPage(canvas,dpi,color,sheets,signal,grayRaster=false){
+export async function rasterPage(canvas,dpi,color,sheets,signal,grayRaster=false,paper=a4,apple=false){
   const channels=!color&&grayRaster?1:3;
-  const width=Math.floor(210*dpi/25.4),height=Math.floor(297*dpi/25.4);
+  const width=Math.floor(paper.width*dpi/25.4),height=Math.floor(paper.height*dpi/25.4);
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  const chunks=[rasterHeader(width,height,dpi,sheets,channels)];
+  const chunks=[rasterHeader(width,height,dpi,sheets,channels,paper,apple)];
   let size=1796;
   for(let start=0;start<canvas.height;start+=32){
     signal?.throwIfAborted();

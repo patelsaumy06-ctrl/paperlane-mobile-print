@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+import {driverLimit} from './driver-limits.mjs';
+import {laserProfile,discovered,discover} from './compatibility.mjs';
 import {PROFILE} from './spl-test.mjs';
 import {printerInterfaces} from './usb.mjs?v=21';
 import {inkjetProfile} from './inkjet-models.mjs?v=10';
@@ -56,9 +58,23 @@ export function identifyPrinter(device) {
   if (direct && profile) return {name: profile.name, language: profile.language, color: true};
 
   if(ipp)return {name:device.productName || 'USB printer',language:'ipp',color:false};
+  const limit=driverLimit(device);
+  if(limit)throw Error(limit.reason+' No data was sent.');
   const inkjet=inkjetProfile(device);
   if(inkjet)return inkjet;
+  const extra=laserProfile(device)||discovered(device);
+  if(extra)return extra;
   throw Error('No matching built-in driver and no IPP-over-USB interface. Tap “Check USB access only” for details.');
+}
+
+export async function selectPrinter(device){
+  try{return identifyPrinter(device);}
+  catch(e){
+    if(!e.message.startsWith('No matching built-in'))throw e;
+    const model=await discover(device);
+    if(model)return model;
+    throw e;
+  }
 }
 
 export function printInterface(device, language) {
@@ -68,8 +84,8 @@ export function printInterface(device, language) {
   if (language === 'mf3010') return mfInterface(device);
   if (model.language === 'spl') return {...PROFILE, protocol: 2};
   const interfaces = printerInterfaces(device).filter(iface => {
-    if (![1, 2].includes(iface.protocol) || iface.output === null) return false;
-    if (!model.inkjet) return true;
+    if (![1, 2].includes(iface.protocol) || !iface.output) return false;
+    if (!model.inkjet&&!model.identity) return true;
     const config = device.configurations.find(c => c.configurationValue === iface.configuration);
     const entry = config?.interfaces.find(i => i.interfaceNumber === iface.interface);
     return entry?.alternates.some(a => a.alternateSetting === iface.alternate && a.interfaceSubclass === 1);

@@ -1,4 +1,4 @@
-"""Build the bundled Canon and Epson driver using Python 3.11+ and Zig 0.13.0."""
+"""Build the bundled Canon and Epson driver using Python 3.11+ and Zig 0.14.1."""
 from pathlib import Path
 import subprocess, re, os, tarfile, tempfile, hashlib, json
 
@@ -49,16 +49,14 @@ def embed(root):
         for file in (root/sub).glob('*.xml'): add(file)
     for family in ('canon','escp2'):
         add(root/'printers'/f'{family}.xml')
-    for n in (80,99,122,129):
-        add(root/'escp2'/'model'/f'model_{n}.xml')
+    for file in (root/'escp2'/'model').glob('model_*.xml'):
+        add(file)
     with open('profiles.c','w',encoding='utf8') as out:
         out.write('#include <string.h>\nconst char *paperlane_xml(const char *p){\n')
         out.write('if(!strncmp(p,"./",2)) p+=2;\n')
         for file in sorted(files):
             name=file.relative_to(root).as_posix()
             data=file.read_text('utf8')
-            if name.startswith('printers/'):
-                data=re.sub(r'^\s*<printer\s[^>]*driver="(?!bjc-(?:MG|G|E|iP|TS)\d+-series"|escp2-l\d+")[^\n]*$', '',data,flags=re.M)
             out.write(f'if(!strcmp(p,"{name}"))return\n')
             for line in data.splitlines(keepends=True):
                 out.write(json.dumps(line,ensure_ascii=False)+'\n')

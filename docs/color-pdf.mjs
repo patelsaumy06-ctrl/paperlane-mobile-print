@@ -43,7 +43,8 @@ export async function compressPage(canvas, color, signal) {
   return {width, height, color, bytes};
 }
 
-export function makePdfJob(pages, copies) {
+export function makePdfJob(pages, copies, paper={width:210,height:297}) {
+  const width=(paper.width*72/25.4).toFixed(2),height=(paper.height*72/25.4).toFixed(2);
   if (!pages.length || !Number.isInteger(copies) || copies < 1 || copies > 3 || pages.length * copies > MAX_SHEETS)
     throw Error('Invalid sheet count.');
   const chunks = [], offsets = [0];
@@ -65,7 +66,7 @@ export function makePdfJob(pages, copies) {
   const sheets = pages.length * copies, firstSheet = 4 + pages.length;
   const kids = Array.from({length:sheets}, (_, i) => (firstSheet+i) + ' 0 R');
   object(2, '<< /Type /Pages /Count '+sheets+' /Kids ['+kids.join(' ')+'] >>');
-  const paint = 'q 595.28 0 0 841.89 0 0 cm /PrintImage Do Q\n';
+  const paint = 'q '+width+' 0 0 '+height+' 0 0 cm /PrintImage Do Q\n';
   object(3, '<< /Length '+paint.length+' >>\nstream\n'+paint+'endstream');
   pages.forEach(({width,height,color,bytes}, index) => {
     object(4+index, '<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+
@@ -74,7 +75,7 @@ export function makePdfJob(pages, copies) {
   });
   for (let i=0; i<sheets; i++) {
     const imageId = 4 + i % pages.length;
-    object(firstSheet+i, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents 3 0 R '+
+    object(firstSheet+i, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+width+' '+height+'] /Contents 3 0 R '+
       '/Resources << /XObject << /PrintImage '+imageId+' 0 R >> >> >>');
   }
   const xref = length;

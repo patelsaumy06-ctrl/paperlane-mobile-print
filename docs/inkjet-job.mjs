@@ -3,7 +3,7 @@ import {MAX_JOB_BYTES,MAX_SHEETS} from './document-core.mjs';
 import {join} from './ipp-codec.mjs';
 
 // Isolate each page so cancellation also stops synchronous native rasterization.
-export async function prepareInkjetPage(canvas,language,color,signal){
+export async function prepareInkjetPage(canvas,language,color,signal,quality='photo',paper){
   signal?.throwIfAborted();
   const {width,height}=canvas;
   const pixels=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data;
@@ -13,13 +13,13 @@ export async function prepareInkjetPage(canvas,language,color,signal){
     return await new Promise((resolve,reject)=>{
       stop=()=>reject(new DOMException('Stopped','AbortError'));
       signal?.addEventListener('abort',stop,{once:true});
-      timer=setTimeout(()=>reject(Error('Inkjet conversion timed out. Try a smaller document.')),120000);
-      worker.onerror=()=>reject(Error('The inkjet driver could not run. Reload the site in Android Chrome.'));
+      timer=setTimeout(()=>reject(Error('Page conversion timed out. Try a smaller document.')),120000);
+      worker.onerror=()=>reject(Error('The printer driver could not run. Reload the site in Android Chrome.'));
       worker.onmessage=({data})=>{
         if(data.error || !data.bytes?.length)reject(Error(data.error || 'Empty printer output.'));
         else resolve({language,bytes:data.bytes});
       };
-      worker.postMessage({language,color,pixels,width,height},[pixels.buffer]);
+      worker.postMessage({language,color,quality,paper,pixels,width,height},[pixels.buffer]);
     });
   }finally{
     clearTimeout(timer);

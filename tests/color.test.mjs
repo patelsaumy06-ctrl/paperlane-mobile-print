@@ -25,6 +25,6 @@ test('all three Brother model descriptors match, unrelated models and vendors do
  for (const model of ['HL-L8260CDW','HL-L8360CDW','HL-L9310CDW']){
   assert.equal(identifyPrinter({vendorId:0x04f9,productName:'Brother '+model+' series'}).color,true);
  }
- for(const device of [{vendorId:0x04f9,productName:'Brother HL-L2300D'},{vendorId:1,productName:'HL-L9310CDW'}])
+ for(const device of [{vendorId:0x04f9,productName:'Brother HL-L2300DX'},{vendorId:1,productName:'HL-L9310CDW'}])
   assert.throws(()=>identifyPrinter(device));
 });

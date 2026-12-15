@@ -12,14 +12,14 @@ function packet(type,name,body){
   return data;
 }
 const remote='\x1b(R\x08\0\0REMOTE1',exit='\x1b\0\0\0';
-function start(date){
+function start(date,mono){
   const year=date.getFullYear();
   return join([
     bytes('\0\0\0\x1b\x01@EJL 1284.4\n@EJL     \n\x1b@'+remote+'TI\x08\0\0'),
     Uint8Array.of(year>>8,year,date.getMonth()+1,date.getDate(),date.getHours(),date.getMinutes(),date.getSeconds()),
     bytes('JS\x04\0\0\0\0\0JH\x0e\0\0\0\0\0\0\0ESCPRLibHD\x03\0\0\x03\x04PP\x03\0\0\x01\xff'+
           'US\x03\0\0\x05\xffUS\x03\0\0\x08\xff'+exit+'\x1b(R\x06\0\0ESCPR'),
-    packet('q','setq',[0,1,0,0,0,0,0,0,0]),packet('q','seti',new Uint8Array(10)),
+    packet('q','setq',[0,1,mono?1:0,0,0,0,0,0,0]),packet('q','seti',new Uint8Array(10)),
     // Physical size, left/top offsets, printable dimensions and feed direction.
     packet('j','setj',[0,0,11,160,0,0,16,113,0,42,0,42,0,0,W>>8,W,0,0,H>>8,H,0,0]),
     packet('p','sttp',[]),packet('p','setn',[1])
@@ -49,8 +49,8 @@ export function packEpson(rgb){
   return p<rgb.length?out.subarray(0,p):rgb;
 }
 
-export function escprPage(pixels,w,h,date=new Date()){
-  const parts=[start(date)];
+export function escprPage(pixels,w,h,date=new Date(),mono=false){
+  const parts=[start(date,mono)];
   let size=parts[0].length+end.length;
   const scale=Math.min(W/w,H/h),width=Math.floor(w*scale),height=Math.floor(h*scale);
   const left=Math.floor((W-width)/2),top=Math.floor((H-height)/2);

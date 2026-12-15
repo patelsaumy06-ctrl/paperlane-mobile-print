@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+import {verifyIdentity} from './compatibility.mjs';
 import {printInterface, identifyPrinter} from './printer-models.mjs?v=21';
 export function matchesPrinter(device){try { identifyPrinter(device); return true; } catch { return false; }}
 export function sendTestJob(device,bytes,options={}){
@@ -52,11 +53,16 @@ async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,la
   await bounded(()=>device.claimInterface(target.interface));claimed=true;
   const current=device.configuration.interfaces.find(i=>i.interfaceNumber===target.interface);
   if(current.alternate.alternateSetting!==target.alternate)await bounded(()=>device.selectAlternateInterface(target.interface,target.alternate));
+  const active=device.configuration.interfaces.find(i=>i.interfaceNumber===target.interface)?.alternate;
+  if(active?.alternateSetting!==target.alternate||active.interfaceClass!==7||active.interfaceProtocol!==target.protocol||
+    !active.endpoints.some(e=>e.type==='bulk'&&e.direction==='out'&&e.endpointNumber===target.output))
+    throw Error('The active USB printer endpoint changed. Reconnect and select the printer again.');
+  if(identifyPrinter(device).identity)await bounded(()=>verifyIdentity(device,target,language));
   if(language==='mf3010'){
    printInterface(device,language);
-   if(current.alternate?.alternateSetting!==target.alternate||
-     !current.alternate.endpoints.some(e=>e.type==='bulk'&&e.direction==='out'&&e.endpointNumber===target.output)||
-     !current.alternate.endpoints.some(e=>e.type==='bulk'&&e.direction==='in'&&e.endpointNumber===target.input))
+   if(active?.alternateSetting!==target.alternate||
+     !active.endpoints.some(e=>e.type==='bulk'&&e.direction==='out'&&e.endpointNumber===target.output)||
+     !active.endpoints.some(e=>e.type==='bulk'&&e.direction==='in'&&e.endpointNumber===target.input))
     throw Error('MF3010 printer endpoints changed. Reconnect and select the printer again.');
    report.interface=target;
    const port=await bounded(()=>readPort(device,target));
@@ -68,9 +74,9 @@ async function session(device,bytes,{signal,onProgress=()=>{},timeoutMs=15000,la
   while(report.bytesSent<bytes.length){
    checkAbort();const chunk=bytes.subarray(report.bytesSent,report.bytesSent+16384);attempted=true;
    const result=await bounded(()=>device.transferOut(target.output,chunk));
-   if(language==='mf3010' && result.status==='stall'){
+   if(result.status==='stall'&&device.clearHalt){
     await bounded(()=>device.clearHalt('out',target.output));
-    throw Error('MF3010 USB output stalled. The halt was cleared. Check the printer before retrying.');
+    throw Error((language==='mf3010'?'MF3010 ':'')+'USB output stalled. The halt was cleared. Check the printer before retrying.');
    }
    if(result.status!=='ok'||!Number.isInteger(result.bytesWritten)||result.bytesWritten<1||result.bytesWritten>chunk.length)throw new Error('The printer did not acknowledge this USB transfer.');
    report.bytesSent+=result.bytesWritten;onProgress({...report});

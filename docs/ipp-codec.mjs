@@ -1,11 +1,12 @@
 // IPP/1.1 binary encoding (RFC 8010). The URI refers to the USB device itself.
+import {advertisedPaper,a4} from './media.mjs';
 const utf8 = new TextEncoder();
 const text = new TextDecoder();
 export const URI = 'ipp://localhost/ipp/print';
 export const A4 = 'iso_a4_210x297mm';
 export const attrsWanted = ['printer-make-and-model','operations-supported','color-supported',
   'print-color-mode-supported','document-format-supported','media-supported','sides-supported',
-  'pwg-raster-document-type-supported','pwg-raster-document-resolution-supported'];
+  'pwg-raster-document-type-supported','pwg-raster-document-resolution-supported','urf-supported'];
 
 export function join(parts) {
   const bytes = new Uint8Array(parts.reduce((n,p)=>n+p.length,0));
@@ -71,15 +72,27 @@ export function homeCapabilities(attrs) {
    (colorFlag.includes(true)&&(!modes.length||modes.includes('auto'))));
   if(!canColor&&!mono)throw Error('The printer did not report a compatible color or monochrome mode.');
   const media=get('media-supported');
-  if(media.length && !media.includes(A4))throw Error('This USB printer did not advertise A4 paper.');
+  const papers=media.length?[...new Set(media)].map(advertisedPaper).filter(Boolean):[a4];
+  if(!papers.length)throw Error('No supported paper dimensions were advertised.');
   const formats=get('document-format-supported');
   const dpi=[300,360,150,600].find(n=>get('pwg-raster-document-resolution-supported').includes(n));
   const types=get('pwg-raster-document-type-supported');
   const raster=formats.includes('image/pwg-raster')&&dpi;
   const rgb=raster&&types.includes('srgb_8'),gray=raster&&types.includes('sgray_8');
+  const urf=get('urf-supported').flatMap(v=>String(v).split(','));
+  const resolutions=urf.filter(v=>/^RS\d+(-\d+)*$/.test(v)).flatMap(v=>v.slice(2).split('-').map(Number));
+  const appleDpi=formats.includes('image/urf')&&[300,600].find(n=>resolutions.includes(n));
+  const appleRGB=appleDpi&&urf.includes('SRGB24'),appleGray=appleDpi&&urf.includes('W8');
   const format=formats.includes('application/pdf')?'application/pdf':
-   rgb||(!canColor&&gray)?'image/pwg-raster':formats.includes('image/jpeg')?'image/jpeg':gray?'image/pwg-raster':null;
-  if(!format)throw Error('No compatible format advertised. Paperlane supports PDF, JPEG and 8-bit sRGB or grayscale PWG Raster.');
-  const color=canColor&&(format!=='image/pwg-raster'||!!rgb);
-  return {format,dpi,modes,color,grayRaster:!!gray,media:media.includes(A4),simplex:get('sides-supported').includes('one-sided')};
+   rgb||(!canColor&&gray)?'image/pwg-raster':appleRGB||(!canColor&&appleGray)?'image/urf':
+   formats.includes('image/jpeg')?'image/jpeg':gray?'image/pwg-raster':appleGray?'image/urf':null;
+  if(!format)throw Error('No compatible format advertised. Paperlane supports PDF, JPEG and 8-bit sRGB or grayscale PWG or Apple Raster.');
+  const apple=format==='image/urf';
+  const color=canColor&&(apple?!!appleRGB:format!=='image/pwg-raster'||!!rgb);
+  const sides=['one-sided','two-sided-long-edge','two-sided-short-edge'].filter(s=>get('sides-supported').includes(s));
+  const simplex=sides.includes('one-sided');
+  if(get('sides-supported').length&&!simplex)throw Error('The printer did not offer single-sided printing.');
+  return {format,dpi:apple?appleDpi:dpi,modes,color,grayRaster:apple?!!appleGray:!!gray,
+    media:!!media.length,papers,paper:papers.includes(a4)?a4:papers[0],simplex,
+    sides:format==='application/pdf'?sides:[],side:'one-sided'};
 }

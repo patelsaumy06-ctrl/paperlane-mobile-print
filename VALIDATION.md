@@ -1,9 +1,36 @@
 # Validation
+
+## Expansion 0.22
+
+Automated checks on 15 December 2026 passed. The 109 Node tests include the 92-test USB subset. The syntax, generated inventory and 251-entry asset manifest checks passed. The manifest contains one optional Gutenprint module. The browser tests run in headless desktop Chrome at 390 × 844 with a simulated USB device. The MF3010 scenario exercised offline JBIG generation, test sheet, image/PDF batch, copies and cancellation. The expansion scenario confirmed the deferred module was absent on clean install, saved on first selection and usable after offline reload. MG3010, M100, DCP-L2520D and manual PCL XL selection reached the expected stream headers. These runs did not use a cable, Android hardware or physical printers.
+
+Run `npm run report`, `npm run offline`, `npm run check`, `npm test` and `npm run test:usb`. For the two optional browser tests, install Chrome and provide playwright-core via PLAYWRIGHT_PATH or local Node module resolution. Run `npm run test:mf3010:browser` and `npm run test:expansion:browser`. Both scripts start their own local preview server.
+
+### Hardware workflow for each new driver
+
+1. Use the HTTPS build that shows **v0.22** in Help. Close older tabs or installed instances and reopen online. Wait for **Ready offline**. Record phone model, Android and Chrome versions, exact printer label, firmware if known and USB adapter.
+2. Power on and attach the printer to the phone with a data cable and OTG. Choose **USB cable**. In **USB setup & compatibility** tap **Check USB access only**, select the device and approve access. Check that the claim succeeds. This test sends no print job.
+3. Tap **Select USB printer**. Compare the model name, USB ID, class/subclass/protocol and bulk endpoint numbers in the setup section with the expected profile. Export the report after selection. If the driver is unavailable or the name conflicts, stop and keep the report. Never choose a similar model.
+4. Check initialization. For MF3010 use **Check MF3010 status** and follow the dedicated checklist below. For IPP check the returned document format and media. For negotiated printers inspect the reported languages and select only a listed option. For a one-way profile, printer status may remain unavailable.
+5. Load plain A4 for direct office tests. For IPP select a loaded advertised size. Use calibrated 100 × 150 mm labels for ZPL/TSPL, 80 mm roll for TM-T20II or A4 single sheets for LX-310. Use sacrificial stock. Stop at blank, garbled, clipped or repeated output. Cancel pending pages on the printer before retrying.
+6. Print a one-page PDF containing a single large word. Confirm that it appears once on paper and is upright. Print the built-in test page and a PNG with a black square, six thin lines and a white border. Check edges, band joins, polarity and spacing. For color output compare the labeled red, green, blue and black blocks. For mono compare the four tones.
+7. Print a JPG in portrait and landscape, then a PDF with distinct numbered pages. Check one page first, then a range and two collated copies. Test the available media controls. For duplex PDF use three pages and two copies. Each copy should start on a fresh sheet.
+8. Reload in airplane mode after online driver selection. Repeat the test page. Disconnect and reconnect, select again and repeat. Cancel during preparation and verify zero output. With expendable stock, stop a larger transfer and check for partial output. Do not retry until the printer is idle.
+9. Export **USB setup & compatibility → Export USB report** after the job, before running a separate access probe. Review the JSON. Keep a photo of synthetic test output and note requested versus actual sheets, language, settings, errors and which stages succeeded. Never include private customer documents. Record each physical result separately below.
+
+### Physical evidence
+
+|Configuration|Evidence|Scope|
+|---|---|---|
+|Samsung 04e8:345b|Owner photo on 8 December 2026 and user confirmation on 11 December 2026|Earlier build, test sheet and mono document|
+|MF3010 and all newly added profiles|Pending|No physical run recorded for 0.22|
+
+
 ## MF3010 physical checklist
 
 Local validation on 15 December 2026 passed 96 repository tests, including the 79-test USB suite. The syntax and offline checks passed for 246 cached assets. On desktop Chrome at 390 × 844 with simulated USB, the installed service worker served the app after an offline reload. Status, test pattern, PNG, JPEG, two-page PDF, collated copies, rotation, range selection, cancellation and retry reached the expected results. No real USB transfers occurred. See [changed files](MF3010-CHANGES.md).
 
-**Pending on hardware.** Use the 0.21 build served from docs/ over HTTPS. Confirm the version in Help and wait for Ready offline. Close older Paperlane windows and reopen if necessary. Use non-private test documents and plain A4. Stop on a fault, unexpected page, or blank sheet. Cancel any partial job at the printer before retrying.
+**Pending on hardware.** Use the 0.21 or later build served from docs/ over HTTPS. Confirm the version in Help and wait for Ready offline. Close older Paperlane windows and reopen if necessary. Use non-private test documents and plain A4. Stop on a fault, unexpected page, or blank sheet. Cancel any partial job at the printer before retrying.
 
 1. Connect the powered-on MF3010 through USB OTG. In Android Chrome open **USB setup & compatibility** and **Check USB access only**. Confirm that Canon MF3010 appears.
 2. Allow USB access in Chrome and Android. Record the phone, Android and Chrome versions.

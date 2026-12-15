@@ -57,6 +57,7 @@ async function session(device,signal,action,report) {
         for(let pos=0;pos<part.length;){
           const slice=part.subarray(pos,pos+16384);
           const result=await bounded(()=>device.transferOut(target.out,slice));
+          if(result.status==='stall'&&device.clearHalt)await bounded(()=>device.clearHalt('out',target.out));
           if(result.status!=='ok'||!Number.isInteger(result.bytesWritten)||result.bytesWritten<1||result.bytesWritten>slice.length)
             throw Error('USB write was not acknowledged.');
           pos+=result.bytesWritten;
@@ -66,6 +67,7 @@ async function session(device,signal,action,report) {
       let bytes=new Uint8Array();
       for(let reads=0;reads<4096;reads++){
         const response=await bounded(()=>device.transferIn(target.input,16384));
+        if(response.status==='stall'&&device.clearHalt)await bounded(()=>device.clearHalt('in',target.input));
         if(response.status!=='ok')throw Error('USB response read failed.');
         const v=response.data;
         if(!v?.byteLength){if(reads>16)throw Error('Missing USB printer response.');continue;}
@@ -105,15 +107,15 @@ export async function sendHomeJob(device,job,{signal,onProgress}={}){
       for(const document of documents){
         signal?.throwIfAborted();
         const id=requestId++, options=[];
-        if(capabilities.media)options.push([0x44,'media',A4]);
-        if(capabilities.simplex)options.push([0x44,'sides','one-sided']);
+        if(capabilities.media)options.push([0x44,'media',capabilities.paper?.key||A4]);
+        if(capabilities.simplex)options.push([0x44,'sides',capabilities.side||'one-sided']);
         const mode=color?'color':'monochrome';
         if(capabilities.modes.includes(mode))options.push([0x44,'print-color-mode',mode]);
         const prefix=ippRequest(2,id,[[0x49,'document-format',capabilities.format]],options);
         report.outputMayHaveStarted=true;
         const response=await exchange(prefix,document,n=>{report.bytesSent+=n;onProgress?.(report);});
         readIpp(response,id);
-        report.acceptedSheets+=documents.length===1?sheets:1;
+        report.acceptedSheets+=sheets/documents.length;
       }
       report.transferComplete=true;
     },report);

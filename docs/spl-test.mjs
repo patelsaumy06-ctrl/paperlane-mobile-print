@@ -30,20 +30,21 @@ export function encode11(input) {
   }
   return out.slice(0,write);
 }
-export function encodeTestRaster(raster) {
-  if (!(raster instanceof Uint8Array) || raster.length!==PAGE.stride*PAGE.height) throw new Error('Invalid A4 test raster');
+export function encodeTestRaster(raster,standardWidth=false) {
+  const stride=standardWidth?620:PAGE.stride;
+  if (!(raster instanceof Uint8Array) || raster.length!==stride*PAGE.height) throw new Error('Invalid A4 test raster');
   // Page geometry is in 300 dpi units. Raster resolution is 600 dpi.
   // QPDL v3 / monochrome / auto tray / one simplex copy.
   const header=Uint8Array.of(0,6,0,1,2,0x09,0xb0,0x0d,0xb3,1,0,1,0,0,3,1,6);
   const parts=[text(JOB_START),header];
   for(let band=0;band<PAGE.height/PAGE.bandHeight;band++){
-    const source=raster.subarray(band*PAGE.stride*128,(band+1)*PAGE.stride*128);
+    const source=raster.subarray(band*stride*128,(band+1)*stride*128);
     if(!source.some(value=>value!==0))continue;
     // SpliX algo0x11 transforms rows into byte-columns and inverts bits.
     const transposed=new Uint8Array(source.length);
-    for(let x=0;x<PAGE.stride;x++)for(let y=0;y<128;y++)transposed[x*128+y]=source[y*PAGE.stride+x]^255;
+    for(let x=0;x<stride;x++)for(let y=0;y<128;y++)transposed[x*128+y]=source[y*stride+x]^255;
     const encoded=encode11(transposed), record=new Uint8Array(11+4+encoded.length+4), view=new DataView(record.buffer);
-    record.set([12,band,0x13,0,0,128,0x11]);view.setUint32(7,encoded.length+8,false);
+    record.set([12,band,stride>>5,(stride*8)&255,0,128,0x11]);view.setUint32(7,encoded.length+8,false);
     record.set([0xef,0xcd,0xab,9],11);record.set(encoded,15);
     let sum=0;for(let i=11;i<record.length-4;i++)sum=(sum+record[i])>>>0;
     view.setUint32(record.length-4,sum,false);parts.push(record);

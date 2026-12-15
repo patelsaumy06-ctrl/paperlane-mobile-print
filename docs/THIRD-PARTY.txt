@@ -1,4 +1,4 @@
-Paperlane mobile v0.21 application/encoder code: GPL-2.0-only. See COPYING.txt.
+Paperlane mobile v0.22 application/encoder code: GPL-2.0-only. See COPYING.txt.
 Complete mobile source: https://github.com/patelsaumy06-ctrl/paperlane-mobile-print (includes tests and preview server).
 
 MF3010 WebAssembly includes JBIG-KIT 2.1, Copyright 1995-2014 Markus Kuhn.
@@ -31,6 +31,16 @@ rasterize documents; no PDF upload or cloud conversion service is used.
 
 Gutenprint 5.3.6 snapshot 9b0bdf87, Copyright the Gutenprint contributors.
 Canon and Epson ESC/P2 modules adapted for WebAssembly by Paperlane on 12 December 2026. Distributed under GPL version 2, without warranty. See COPYING.txt. Full source, modifications, upstream authors and build instructions are available at https://github.com/patelsaumy06-ctrl/paperlane-mobile-print/tree/main/drivers
+
+The Brother HBP mode 1030 JavaScript encoder follows brlaser (job.cc,
+line.cc and block.h), Copyright 2013 Peter De Wachter and contributors.
+GPL version 2 or later, used under version 2. Paperlane uses full substitute
+records and identical-line references. No native executable is bundled.
+https://github.com/Owl-Maintain/brlaser/tree/edf2770c4573973d5b90ce57ec407e675348c196
+The printer list includes metadata from Epson ESC/P-R 1.4.1 and 1.8.10,
+Gutenprint, HPLIP and brlaser. See drivers/profiles.mjs and COMPATIBILITY.md.
+The other new protocol writers are independent JavaScript implementations.
+No Ghostscript binary, proprietary printer filter or firmware is included.
 
 The ESC/P-R implementation follows the Epson ESC/P-R 1.8.10 filter format.
 Copyright (c) 2009 Seiko Epson Corporation. GNU GPL version 2.

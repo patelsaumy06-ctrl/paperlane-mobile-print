@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // PCL3GUI RGB component, mode 10. Reference: HPLIP hpcups Pcl3Gui2 and Mode10.
-// Plain A4, 300 dpi draft, within the DeskJet 1110/2130 printable rectangle.
+// Plain A4, 300 dpi draft or 600 dpi normal on selected Smart Tank profiles.
 import {join} from './ipp-codec.mjs';
 import {MAX_JOB_BYTES} from './document-core.mjs';
 
 export const HP_WIDTH=2400, HP_HEIGHT=3296;
 const encode=s=>new TextEncoder().encode(s);
 const reset='\x1bE\x1b%-12345X';
-const header=encode(reset+'@PJL ENTER LANGUAGE=PCL3GUI\n'+
-  '\x1b&l1H\x1b&l0M\x1b&l26A\x1b*o-2M\x1b*o5W\r\x03\0\0\0'+
-  '\x1b*g12W\x06\x07\0\x01\x01\x2c\x01\x2c\x0a\x01\x20\x01'+
-  '\x1b&u300D\x1b*t300R\x1b*r'+HP_WIDTH+'S\x1b&l-2H\x1b*r1A\x1b*p0Y');
+function headerFor(dpi,width){
+  // HPLIP Pcl3Gui2 RGB-only CRD. Two big-endian resolution fields.
+  const hi=String.fromCharCode(dpi>>8,dpi&255);
+  return encode(reset+'@PJL ENTER LANGUAGE=PCL3GUI\n'+
+  '\x1b&l1H\x1b&l0M\x1b&l26A\x1b*o'+(dpi===300?-2:0)+'M\x1b*o5W\r\x03\0\0\0'+
+  '\x1b*g12W\x06\x07\0\x01'+hi+hi+'\x0a\x01\x20\x01'+
+  '\x1b&u'+dpi+'D\x1b*t'+dpi+'R\x1b*r'+width+'S\x1b&l-2H\x1b*r1A\x1b*p0Y');
+}
 const footer=encode('\x1b*rC\f'+reset);
 
 // Pixels are 23-bit absolute RGB (blue loses one low bit). Copy runs refer
@@ -44,15 +48,17 @@ export function mode10(row,seed){
   return bytes.slice(0,pos);
 }
 
-export function deskjetPage(pixels,w,h){
+export function deskjetPage(pixels,w,h,normal=false){
+  const widthLimit=normal?4800:HP_WIDTH,heightLimit=normal?6800:HP_HEIGHT;
+  const header=headerFor(normal?600:300,widthLimit);
   const parts=[header];
   let length=header.length+footer.length;
-  let row=new Uint32Array(HP_WIDTH),seed=new Uint32Array(HP_WIDTH).fill(0x7fffff);
-  const scale=Math.min(HP_WIDTH/w,HP_HEIGHT/h);
+  let row=new Uint32Array(widthLimit),seed=new Uint32Array(widthLimit).fill(0x7fffff);
+  const scale=Math.min(widthLimit/w,heightLimit/h);
   const width=Math.floor(w*scale),height=Math.floor(h*scale);
-  const left=Math.floor((HP_WIDTH-width)/2),top=Math.floor((HP_HEIGHT-height)/2);
+  const left=Math.floor((widthLimit-width)/2),top=Math.floor((heightLimit-height)/2);
   let previous=-2;
-  for(let y=0;y<HP_HEIGHT;y++){
+  for(let y=0;y<heightLimit;y++){
     const source=y<top || y>=top+height ? -1 : Math.floor((y-top)*h/height);
     let packed=new Uint8Array();
     if(source!==previous){

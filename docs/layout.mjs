@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+import {a4} from './media.mjs';
 import {parsePages,MAX_SHEETS} from './document-core.mjs?v=5';
 
 const grids={'1':[1,1],'2':[1,2],'4':[2,2],'6':[2,3],'9':[3,3]};
@@ -11,7 +12,9 @@ export function layoutPlan(source,range,copies,options){
  if(range==='none')throw Error('Select pages to print.');
  const pages=parsePages(range,source.count);
  if(!Number.isInteger(copies)||copies<1||copies>3)throw Error('Choose 1 to 3 copies.');
- const width=210-left-right,height=297-top-bottom;
+ const paper=options.paper||a4;
+ const width=paper.width-left-right,height=paper.height-top-bottom;
+ if(!(width>0&&height>0))throw Error('Reduce margins to fit this layout.');
  let cols,rows,w,h,x=left,y=top,gap=3,label,sequence=pages;
  if(kind==='passport'){
   if(!sizes[size]||!Number.isInteger(repeat)||repeat<1||repeat>20)throw Error('Choose 1 to 20 prints per photo.');
@@ -27,7 +30,7 @@ export function layoutPlan(source,range,copies,options){
   x+=(width-w)/2;
   label='ID front and back · 85.6 × 54 mm';
  }else{
-  if(!grids[kind])throw Error('Choose an A4 layout.');
+  if(!grids[kind])throw Error('Choose a layout.');
   [cols,rows]=grids[kind];
   w=(width-gap*(cols-1))/cols;h=(height-gap*(rows-1))/rows;
   label=kind==='1'?'Full page':kind+' per sheet';
@@ -37,7 +40,7 @@ export function layoutPlan(source,range,copies,options){
   }
  }
  const capacity=cols*rows;
- if(!capacity||w>width||rows*h+(rows-1)*gap>height+0.001)throw Error('Reduce margins to fit this layout.');
+ if(w<=0||h<=0||!capacity||w>width||rows*h+(rows-1)*gap>height+0.001)throw Error('Reduce margins to fit this layout.');
  const sheets=Math.ceil(sequence.length/capacity)*copies;
  if(sheets>MAX_SHEETS)throw Error('Limit each job to 20 sheets including copies.');
  const layouts=[];
@@ -49,12 +52,12 @@ export function layoutPlan(source,range,copies,options){
  return {pages,copies,layouts,sheets,label,kind,margins};
 }
 
-// Positions are in A4 millimetres. The Samsung raster covers the inner printable area.
-export async function paintSheet(source,slots,canvas,{rotation,signal,kind,samsung=false,sheetHeight=canvas.height,stripTop=0}){
+// Positions are in millimetres. The Samsung raster covers the inner printable area.
+export async function paintSheet(source,slots,canvas,{rotation,signal,kind,samsung=false,paper=a4,sheetHeight=canvas.height,stripTop=0}){
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
- const sx=samsung?300/25.4:canvas.width/210,sy=samsung?sx:sheetHeight/297;
- const dx=(canvas.width-210*sx)/2,dy=(sheetHeight-297*sy)/2;
+ const sx=samsung?300/25.4:canvas.width/paper.width,sy=samsung?sx:sheetHeight/paper.height;
+ const dx=(canvas.width-paper.width*sx)/2,dy=(sheetHeight-paper.height*sy)/2;
  const tile=document.createElement('canvas');
  let last;
  try{

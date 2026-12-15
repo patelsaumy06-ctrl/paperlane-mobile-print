@@ -37,7 +37,7 @@ for(const [vendorId,productId,language,names] of [
     if(model.name.includes('2300'))assert.match(model.status,/2331/);
   }
   assert.equal(identifyPrinter(device(vendorId,names[2],4)).language,'ipp');
-  assert.throws(()=>identifyPrinter({...device(vendorId,null),productId:productId+1}));
+  assert.throws(()=>identifyPrinter({...device(vendorId,null),productId:0xffff}));
   assert.throws(()=>identifyPrinter({...device(vendorId,names[2]+'0'),productId}));
   assert.throws(()=>identifyPrinter({...device(0x04f9,null),productId}));
 });
@@ -57,7 +57,7 @@ test('exact inkjet matching, IPP priority, unsupported protocols and wrong drive
     await assert.rejects(sendTestJob(d,new Uint8Array([1]),{language:'pdf'}),/changed/);
     assert.equal(d.writes.length,0);
   }
-  for(const [vendor,name] of [[0x04b8,'ET-M1100'],[0x04b8,'L31100'],[0x04a9,'G2001'],
+  for(const [vendor,name] of [[0x04b8,'ET-M11000'],[0x04b8,'L31100'],[0x04a9,'G2001'],
     [0x03f0,'Canon PIXMA G2000'],[0x03f0,'DeskJet 21300'],[0x04a9,'MG2500 Scanner']])
     assert.throws(()=>identifyPrinter(device(vendor,name)));
 });

@@ -1,5 +1,11 @@
 # Paperlane mobile
-Version 0.21.0. Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+Version 0.22.0 (local development build). Print PDFs and photos from Android Chrome directly to a supported USB printer, without a desktop agent or separate phone app.
+
+## Compatibility and field tests
+
+[Requested printers](REQUESTED.md) · [All descriptor profiles](PRINTERS.csv) · [Evidence and constraints](COMPATIBILITY.md) · [Test procedure](VALIDATION.md) · [Changes by file](EXPANSION.md)
+
+Only the Samsung 04e8:345b has owner-confirmed paper output. All newly encoded formats need physical checks. Select the USB device and expand **USB setup & compatibility**. If the device reports more than one compatible language, that section offers a choice. **Export USB report** saves local JSON. Check the printer panel and actual paper before retrying.
 
 ## Canon MF3010 experimental support
 The MF3010 driver matches Canon USB 04a9:2759 and the documented bidirectional printer interface. Select the printer, open **USB setup & compatibility**, and use **Check MF3010 status** before printing one test sheet. Plain A4 only. Text uses black-and-white thresholding and Photo uses dithered grayscale. Choose 300 or 600 dpi for rendering. Both feed the same 600 × 400 printer raster measured in Canon's plain-paper output.
@@ -8,7 +14,7 @@ The encoder matches reference jobs from Canon's Linux filter. Android OTG commun
 
 ## Use
 1. Open https://patelsaumy06-ctrl.github.io/paperlane-mobile-print/ directly in Android Chrome.
-2. Connect the powered-on printer with a USB data cable and OTG adapter if needed; load plain A4 paper.
+2. Connect the powered-on printer with a USB data cable and OTG adapter if needed; load the indicated media.
 3. Tap Select USB printer to enable the matching driver. On a supported color printer, choose Color or Grayscale. Choose a PDF, JPG or PNG, check its preview, and choose pages, copies, rotation and Text/Photo mode.
 4. Tap Review & print. Pages are prepared locally. Confirm the sheet count and select the printer if prompted.
 5. Keep Chrome open and the cable connected. Check the paper after the transfer finishes.
@@ -16,12 +22,12 @@ The encoder matches reference jobs from Canon's Linux filter. Android OTG commun
 Start with one page when validating a new document. Sent means USB acknowledged the data; it does not prove physical completion. A stopped or failed transfer is never automatically retried. Cancel an incomplete job at the printer before retrying.
 
 ## USB compatibility
-The picker discovers USB printer interfaces from any brand. IPP over USB requires a bidirectional printer interface and compatible print capabilities. Supported formats include PDF, JPEG and 8-bit sRGB or sGray PWG Raster. Paperlane uses grayscale when color is unavailable. Legacy USB printers still require a matching driver. Try one A4 test page first.
+The picker discovers USB printer interfaces from any brand. IPP over USB requires a bidirectional printer interface and compatible print capabilities. Supported formats include PDF, JPEG and 8-bit sRGB or sGray PWG Raster, plus Apple Raster when its color space and resolution are advertised. Paperlane uses grayscale when color is unavailable. Legacy USB printers require a matching model profile or an explicit compatible language in the USB device ID. Try one test page first.
 
 ## Home printers (experimental)
 HP DeskJet, Canon PIXMA and Epson EcoTank are families with varying USB support. Use **Select USB printer** to query the device, then **Color** and **Print a test page**. Check the four labeled swatches on A4 before sending a longer job.
 
-If the device offers bidirectional [IPP over USB](https://github.com/OpenPrinting/ipp-usb), Paperlane checks Print-Job, color and document formats. Otherwise it looks for a built-in driver using the USB vendor and exact product name. If Chrome omits the product name, the three USB ID pairs below can supply it. The direct drivers require a printer-class interface with subclass 1, protocol 1 or 2 and a bulk output endpoint. Physical color output is unverified.
+If the device offers bidirectional [IPP over USB](https://github.com/OpenPrinting/ipp-usb), Paperlane checks Print-Job, color and document formats. Otherwise it looks for a built-in driver using the USB vendor and exact product name. If Chrome omits the product name, documented USB ID pairs, including the three examples below, can supply it. The direct drivers require a printer-class interface with subclass 1, protocol 1 or 2 and a bulk output endpoint. Physical color output is unverified.
 
 | Non-IPP color driver | Examples of matching USB series |
 |---|---|
@@ -38,7 +44,7 @@ If the device offers bidirectional [IPP over USB](https://github.com/OpenPrintin
 
 See the [exact name mappings](docs/inkjet-models.mjs) for regional variants and [driver sources and build instructions](drivers/README.md). A family name alone cannot determine compatibility. If no driver matches, use Check USB access only to copy the descriptor and interface report.
 
-Each non-IPP inkjet sheet is encoded locally as an independent A4 job. Grayscale uses neutral RGB values and can consume color ink. The browser downloads the bundled 2.7 MB WebAssembly module on demand for Canon BJ and Epson ESC/P2. Keep Chrome open while pages are prepared.
+Each non-IPP inkjet sheet is encoded locally as an independent A4 job. Grayscale uses neutral RGB values and can consume color ink. The browser downloads the bundled 6.5 MB WebAssembly module on demand for Canon BJ and Epson ESC/P2. Keep Chrome open while pages are prepared.
 
 ## Existing USB profiles and document limits
 - Samsung USB 04e8:345b, SCX-4650 4x21S Series (the user's SCX-4021S family).
@@ -49,13 +55,13 @@ Each non-IPP inkjet sheet is encoded locally as an independent A4 job. Grayscale
 - Connect to the printer’s USB device port. The fixed color profiles match the USB vendor and model name and require a classic printer interface (protocol 1 or 2) with bulk OUT. Use automatic language selection or the matching printer language if the printer offers that setting. Physical verification on these models is pending.
 - Up to 20 PDFs, JPGs or PNGs, 20 MB each and 50 MB total. Export Word to PDF first; export HEIC to JPG/PNG.
 - PDF page selection, 1-3 collated copies, up to 20 sheets including copies.
-- Portrait A4, whole-page fit with margins, one-sided.
+- A4 by default. Compatible IPP printers can offer A3, A5, Letter, Legal and advertised custom sizes. Duplex is limited to IPP PDF when available. Label and receipt profiles specify their own media.
 - Samsung uses 300 dpi document rendering, doubled into the proven 600 dpi printer raster. Text threshold or photo halftoning; rotation in 90-degree steps.
 - Up to 32 MB encoded job size; images up to 40 megapixels. Reduce pages if a phone runs out of memory. Password-locked PDFs require an unlocked export.
 - Built-in test page and access-only diagnostic remain available.
 - System print opens the file for an existing phone print service; USB settings apply to Paperlane USB mode only.
 
-The user's photo on 8 December 2026 confirms the built-in test page printed legibly, with its line pattern intact. On 11 December 2026 the owner confirmed successful black-and-white printing of a real document from Android Chrome over USB. Other printers, duplex, automatic scanning/cropping and live paper/toner status are not supported.
+The user's photo on 8 December 2026 confirms the built-in test page printed legibly, with its line pattern intact. On 11 December 2026 the owner confirmed successful black-and-white printing of a real document from Android Chrome over USB. This evidence is limited to that USB configuration. The app has no universal paper or toner monitor.
 
 ## Privacy and browser requirements
 Shared files use temporary browser storage until claimed. Manual imports, previews and activity stay in memory; they are not uploaded to a document server. Bundled PDF.js runs locally. Selecting an IPP printer sends a capabilities query over USB. Document data is sent only after review and confirmation. Reports omit filenames, document contents and serial numbers. Activity resets on reload.
@@ -72,9 +78,9 @@ The mobile website is served from docs/ on the main branch.
 Paperlane's encoder and application code are GPL-2.0-only. PDF.js 6.5.438 is separately licensed under Apache-2.0, with bundled assets retaining their notices. See docs/COPYING.txt, docs/THIRD-PARTY.txt and docs/vendor/pdfjs/LICENSE. Help links to the complete mobile source bundle and credits.
 
 ## Install on Android and print offline
-Open the site in Chrome while online and wait for **Ready offline**. Tap **Install app** or use Chrome’s **Add to Home screen** menu and choose **Install**. Open Paperlane from the home screen, select a local PDF or photo, then connect a compatible printer via USB OTG. Chrome still controls USB access. Saving about 11 MB of app files requires free storage. Clearing browser data or storage eviction may require another online setup.
+Open the site in Chrome while online and wait for **Ready offline**. Tap **Install app** or use Chrome’s **Add to Home screen** menu and choose **Install**. Open Paperlane from the home screen, select a local PDF or photo, then connect a compatible printer via USB OTG. Chrome still controls USB access. For Canon BJ and Epson ESC/P2, select the printer once while online after setup. This caches the optional Gutenprint module. Test an offline reload before relying on it. Clearing browser data or storage eviction may require another online setup.
 
-Run **npm run offline** after every change under docs/ and commit the generated docs/offline-assets.js alongside the updated app. Run **npm run check** before release.
+Run **npm run report** after registry changes. Run **npm run offline** after every change under docs/ and commit the generated docs/offline-assets.js alongside the updated app. Run **npm run check** before release.
 
 ## Android sharing
 After installation, share up to 20 downloaded PDFs, JPEGs and PNGs (20 MB each, 50 MB total) from WhatsApp, Gallery or Files using the Android Share menu. Pick Paperlane and check the preview before selecting a USB printer. Sharing alone never prints. If an older installation lacks the share target, close all Paperlane windows, reopen online to update and reinstall if necessary.
